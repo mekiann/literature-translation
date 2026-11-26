@@ -1,0 +1,42 @@
+=== PAGE 1 ===
+SAMPLE INPUT -- created by the skill author for local testing only.
+This is NOT an official case, NOT a real paper, and NOT a test answer.
+It exists only to exercise extract_text.py / segment.py / glossary.py /
+verify.py end to end.
+
+A Graph Neural Network Approach to Catalyst Screening
+
+Abstract
+
+Graph neural networks have attracted attention for catalyst screening.
+However, previous models did not account for surface defects, and they
+failed when the temperature exceeded 300 °C. In this work, we report a
+graph neural network that predicts adsorption energies within 0.12 eV
+of density functional theory values for 1,248 structures.
+
+1. Introduction
+
+Catalyst screening is slow because density functional theory calculations
+are expensive. A single calculation can take 12 hours on 64 cores, and
+screening 1,248 candidates therefore requires months of compute time.
+Graph neural networks offer a faster alternative, but only if the model
+is trained on reliable data. Without careful validation, the model
+cannot be trusted for new materials.
+
+The graph neural network in Fig. 1 uses message passing over atomic
+graphs. As shown in Table 2, the model reaches a mean absolute error of
+0.12 eV, which is 40% lower than the baseline reported by Smith et al.
+(2021) [12]. The improvement is not uniform: for oxides, the error is
+0.08 eV, whereas for sulfides it is 0.21 eV (Eq. (3)).
+
+=== PAGE 2 ===
+2. Methods
+
+We trained the graph neural network on 1,248 structures at 300 °C and
+validated it on 312 structures. The model was not trained on sulfides
+alone; sulfides made up only 15% of the training set. This limitation
+is discussed in Section 4.
+
+References
+
+[12] Smith et al., Journal of Catalysis, 2021.

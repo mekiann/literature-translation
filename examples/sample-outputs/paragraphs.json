@@ -1,0 +1,177 @@
+{
+  "source_file": "/tmp/lt-test/source.txt",
+  "paragraphs": [
+    {
+      "page": 1,
+      "pages": [
+        1
+      ],
+      "section": "unknown",
+      "text": "SAMPLE INPUT -- created by the skill author for local testing only. This is NOT an official case, NOT a real paper, and NOT a test answer. It exists only to exercise extract_text.py / segment.py / glossary.py / verify.py end to end.",
+      "type": "paragraph",
+      "flags": [],
+      "id": "P001",
+      "sentences": [
+        "SAMPLE INPUT -- created by the skill author for local testing only.",
+        "This is NOT an official case, NOT a real paper, and NOT a test answer.",
+        "It exists only to exercise extract_text.py / segment.py / glossary.py / verify.py end to end."
+      ]
+    },
+    {
+      "page": 1,
+      "pages": [
+        1
+      ],
+      "section": "unknown",
+      "text": "A Graph Neural Network Approach to Catalyst Screening",
+      "type": "heading",
+      "flags": [],
+      "id": "P002",
+      "sentences": [
+        "A Graph Neural Network Approach to Catalyst Screening"
+      ]
+    },
+    {
+      "page": 1,
+      "pages": [
+        1
+      ],
+      "section": "Abstract",
+      "text": "Abstract",
+      "type": "heading",
+      "flags": [],
+      "id": "P003",
+      "sentences": [
+        "Abstract"
+      ]
+    },
+    {
+      "page": 1,
+      "pages": [
+        1
+      ],
+      "section": "Abstract",
+      "text": "Graph neural networks have attracted attention for catalyst screening. However, previous models did not account for surface defects, and they failed when the temperature exceeded 300 °C. In this work, we report a graph neural network that predicts adsorption energies within 0.12 eV of density functional theory values for 1,248 structures.",
+      "type": "paragraph",
+      "flags": [],
+      "id": "P004",
+      "sentences": [
+        "Graph neural networks have attracted attention for catalyst screening.",
+        "However, previous models did not account for surface defects, and they failed when the temperature exceeded 300 °C.",
+        "In this work, we report a graph neural network that predicts adsorption energies within 0.12 eV of density functional theory values for 1,248 structures."
+      ]
+    },
+    {
+      "page": 1,
+      "pages": [
+        1
+      ],
+      "section": "1. Introduction",
+      "text": "1. Introduction",
+      "type": "heading",
+      "flags": [],
+      "id": "P005",
+      "sentences": [
+        "1. Introduction"
+      ]
+    },
+    {
+      "page": 1,
+      "pages": [
+        1
+      ],
+      "section": "1. Introduction",
+      "text": "Catalyst screening is slow because density functional theory calculations are expensive. A single calculation can take 12 hours on 64 cores, and screening 1,248 candidates therefore requires months of compute time. Graph neural networks offer a faster alternative, but only if the model is trained on reliable data. Without careful validation, the model cannot be trusted for new materials.",
+      "type": "paragraph",
+      "flags": [],
+      "id": "P006",
+      "sentences": [
+        "Catalyst screening is slow because density functional theory calculations are expensive.",
+        "A single calculation can take 12 hours on 64 cores, and screening 1,248 candidates therefore requires months of compute time.",
+        "Graph neural networks offer a faster alternative, but only if the model is trained on reliable data.",
+        "Without careful validation, the model cannot be trusted for new materials."
+      ]
+    },
+    {
+      "page": 1,
+      "pages": [
+        1
+      ],
+      "section": "1. Introduction",
+      "text": "The graph neural network in Fig. 1 uses message passing over atomic graphs. As shown in Table 2, the model reaches a mean absolute error of 0.12 eV, which is 40% lower than the baseline reported by Smith et al. (2021) [12]. The improvement is not uniform: for oxides, the error is 0.08 eV, whereas for sulfides it is 0.21 eV (Eq. (3)).",
+      "type": "paragraph",
+      "flags": [],
+      "id": "P007",
+      "sentences": [
+        "The graph neural network in Fig. 1 uses message passing over atomic graphs.",
+        "As shown in Table 2, the model reaches a mean absolute error of 0.12 eV, which is 40% lower than the baseline reported by Smith et al. (2021) [12].",
+        "The improvement is not uniform: for oxides, the error is 0.08 eV, whereas for sulfides it is 0.21 eV (Eq. (3))."
+      ]
+    },
+    {
+      "page": 2,
+      "pages": [
+        2
+      ],
+      "section": "2. Methods",
+      "text": "2. Methods",
+      "type": "heading",
+      "flags": [],
+      "id": "P008",
+      "sentences": [
+        "2. Methods"
+      ]
+    },
+    {
+      "page": 2,
+      "pages": [
+        2
+      ],
+      "section": "2. Methods",
+      "text": "We trained the graph neural network on 1,248 structures at 300 °C and validated it on 312 structures. The model was not trained on sulfides alone; sulfides made up only 15% of the training set. This limitation is discussed in Section 4.",
+      "type": "paragraph",
+      "flags": [],
+      "id": "P009",
+      "sentences": [
+        "We trained the graph neural network on 1,248 structures at 300 °C and validated it on 312 structures.",
+        "The model was not trained on sulfides alone; sulfides made up only 15% of the training set.",
+        "This limitation is discussed in Section 4."
+      ]
+    },
+    {
+      "page": 2,
+      "pages": [
+        2
+      ],
+      "section": "References",
+      "text": "References",
+      "type": "heading",
+      "flags": [],
+      "id": "P010",
+      "sentences": [
+        "References"
+      ]
+    },
+    {
+      "page": 2,
+      "pages": [
+        2
+      ],
+      "section": "References",
+      "text": "[12] Smith et al., Journal of Catalysis, 2021.",
+      "type": "reference",
+      "flags": [],
+      "id": "P011",
+      "sentences": [
+        "[12] Smith et al., Journal of Catalysis, 2021."
+      ]
+    }
+  ],
+  "stats": {
+    "total": 11,
+    "paragraph": 5,
+    "heading": 5,
+    "reference": 1,
+    "flagged": 0
+  }
+}

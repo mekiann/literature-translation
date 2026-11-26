@@ -1,0 +1,260 @@
+---
+name: literature-translation
+description: Translate a scientific paper into a bilingual, paragraph-aligned document with a locked glossary, full paragraph coverage, and automated verification of numbers, units, formulas, figure/table numbers, citations and negation. Use when the task is to translate literature (EN<->ZH) and the result must be traceable to the source paragraph by paragraph.
+---
+
+# Literature Translation — glossary-driven, paragraph-aligned, verifiable
+
+## When to use this skill
+
+Use it when the task is to translate a real scientific paper (or a defined
+section of one) and the result must be **checkable**, not just fluent:
+same term, same translation everywhere; no dropped or duplicated
+paragraphs; numbers, units, formulas, figure/table numbers and citations
+identical to the source; every translated paragraph traceable to its
+source paragraph, with uncertain translations flagged, never fudged.
+
+Default direction is English source → Chinese translation. If the source
+is Chinese, swap the languages (glossary `source_lang`/`target_lang`,
+negation map direction) and keep everything else identical.
+
+## What you produce (per case)
+
+In `/app/output/` (work in `/app/work/`):
+
+| File | What it is |
+|---|---|
+| `translation.json` | One entry per source paragraph: `id`, `source_text`, `translation`, `uncertain[]`, `rationale`. The machine-readable result. |
+| `translation.md` | Human-readable side-by-side bilingual text, same paragraph IDs, same order. |
+| `glossary.json` | Locked glossary: exactly one translation per accepted term. |
+| `verification_report.json` | Output of `scripts/verify.py`: coverage, per-paragraph issues and flags, verdict PASS/FAIL. |
+| `human_confirmation_list.md` | Every flagged item with its paragraph ID, for a human to confirm. |
+| `result.json` | Structured result with `case_id`, `status`, `sources`, `uncertainty`, `limitations`. Built by `scripts/assemble_result.py`. |
+
+## Workflow
+
+### Step 0 — Discover the input (do this first, never assume)
+
+1. Read `/input/case.json` and `task.md`. Record `case_id` from
+   `case_id` (else `id`, else the file stem) — never guess it.
+2. Find the source material the case points to: a PDF, a text file, or a
+   path/URL inside `case.json`. Read the actual file; do not trust a
+   label or filename to tell you what the paper is about.
+3. Note the requested scope: whole paper or a defined section/paragraph
+   range, and the target language. If the scope is unclear, translate the
+   whole paper and record the assumption in `result.json` limitations.
+4. Create `/app/work/` and `/app/output/` immediately, and save a
+   `case-notes.md` there with the case_id, source file, scope and target
+   language before doing anything else (save partial deliverables early).
+
+### Step 1 — Extract text
+
+```bash
+python3 scripts/extract_text.py --input <source.pdf|source.txt> --out /app/work/source.txt
+```
+
+- PDF: uses `pdftotext -layout` (platform resource `pdf-text-tool`).
+  If `pdftotext` is absent or the PDF has no text layer, the script
+  exits 2 with a `NO_TEXT_LAYER` marker — do **not** translate nothing
+  and call it done. Route to OCR (platform resource `ocr-tool`) if
+  available; otherwise record `status: partial`, list the affected pages
+  in `limitations`, and translate only the extractable text.
+- Plain text / Markdown input is passed through with a page marker.
+- Verify the extraction yourself: check the byte count, skim the first
+  and last page, and confirm the title/abstract are present. A
+  suspiciously short extraction means the PDF is scanned or the wrong
+  file was read — stop and investigate.
+
+### Step 2 — Segment into numbered paragraphs
+
+```bash
+python3 scripts/segment.py --input /app/work/source.txt --out /app/work/paragraphs.json
+```
+
+- Every paragraph gets a stable ID (`P001`, `P002`, …) in source order,
+  with page number(s), section, type (`paragraph` / `heading` /
+  `caption` / `equation` / `reference`) and sentence boundaries.
+- The segmenter joins hyphenated line breaks and wrapped lines that
+  continue without sentence-final punctuation, so cross-page,
+  cross-column and cross-chapter continuations become one paragraph
+  instead of two fragments or a dropped tail.
+- **Coverage rule: the paragraph list is the contract.** The final
+  translation must contain every paragraph ID exactly once — including
+  headings, captions, equations and references. Nothing may be skipped
+  as "unimportant"; if a paragraph cannot be translated (formula as
+  image, garbled text), translate what is certain and mark the rest
+  `[UNCERTAIN: <reason>]`, and keep the ID.
+- Read `paragraphs.json` stats. Any paragraph flagged
+  `ends-mid-sentence` may be truncated at a page boundary: do not invent
+  an ending; flag it `[UNCERTAIN: possible truncation]`.
+
+### Step 3 — Extract and lock the glossary
+
+```bash
+python3 scripts/glossary.py extract --paragraphs /app/work/paragraphs.json \
+    --out /app/work/glossary_candidates.csv --min-count 2
+```
+
+1. Review the candidate CSV in context (each row gives first paragraph
+   and page). Accept real domain terms, reject generic phrases.
+   Singular/plural variants of one term are listed separately — merge
+   them into one locked entry when you accept them.
+2. Write `/app/work/glossary.json` from
+   `resources/glossary-template.json`: exactly **one** translation per
+   term. A term with two competing translations is a defect, not a
+   choice — pick one, record why in `notes` if it matters.
+3. Terms that appear only once but are load-bearing (a key method name,
+   a named model, a gene/protein symbol) may be added manually with
+   `first_seen` set to their paragraph.
+4. Abbreviations with no established translation stay in the source
+   language and are recorded as such (translation = the abbreviation
+   itself, note "kept as-is").
+
+### Step 4 — Translate paragraph by paragraph
+
+Follow `resources/translation-prompt.md` for every paragraph. The rules
+that matter most:
+
+- **Translate in source order, in batches of at most 5 paragraphs per
+  model call** (fewer for long paragraphs). Carry over the previous
+  paragraph (source + translation) as context so pronouns and terms
+  stay continuous. Append each finished batch to
+  `/app/work/translation.json` immediately — a crash must not lose
+  finished paragraphs.
+- **Locked glossary is mandatory, not advisory.** Every occurrence of a
+  locked term uses exactly its locked translation. If a locked
+  translation is wrong, fix the glossary and re-translate the affected
+  paragraphs — never silently use a different rendering in one place.
+- **Protected tokens — copy verbatim:** all numbers and units, formula
+  symbols and equation numbers, figure/table numbers, citation markers
+  (`[12]`, `(Smith et al., 2021)`), gene/protein symbols, chemical
+  formulas. Do not translate, transliterate or reformat them.
+- **Relations:** pronouns keep their source referent; negation and
+  qualifiers (`not`, `never`, `only`, `unless`, `without`, `cannot`)
+  keep their exact scope; causal/concessive connectives keep their
+  direction (`although` stays a concession, `because` stays a cause).
+- **Uncertainty is explicit:** if a sentence cannot be translated
+  faithfully, translate what is certain and mark the rest
+  `[UNCERTAIN: <reason>]`. Add `[AMBIGUOUS: <what is unclear>]` where
+  the source itself is ambiguous. Never guess a number, a formula, or
+  a referent.
+- Each entry records a one-sentence `rationale`: which glossary terms
+  were applied and any relation/negation decision worth recording.
+  That rationale is the audit trail the human reviewer reads.
+
+Budget: a ~60-paragraph paper needs ~12 translation calls plus 1
+glossary call — well inside the platform budget (64 model requests,
+900 s, 16384 tokens per response). If the paper is much longer, raise
+the batch size to 8 only for short paragraphs, and never skip the
+verification step to save calls.
+
+### Step 5 — Verify, fix, re-verify (mandatory, not optional)
+
+```bash
+python3 scripts/verify.py --paragraphs /app/work/paragraphs.json \
+    --translation /app/work/translation.json \
+    --glossary /app/work/glossary.json \
+    --out /app/work/verification_report.json \
+    --human-list /app/work/human_confirmation_list.md
+python3 scripts/glossary.py check --glossary /app/work/glossary.json \
+    --translation /app/work/translation.json \
+    --out /app/work/glossary_check.json
+```
+
+`verify.py` checks, per paragraph: **coverage** (every source ID
+present exactly once), **numbers** (every numeric token preserved),
+**units** (number-attached units preserved), **formulas/equation
+numbers**, **figure/table numbers**, **citations**, **negation**
+(source negation words must have a target-language counterpart from
+`resources/negation-map.json`), and **glossary consistency**. It exits
+0 on PASS, 1 on blocking issues, 2 on flags only.
+
+- Fix every blocking issue (missing paragraph, lost number, changed
+  figure/table/citation) in the translation and re-run the verifier.
+- Every remaining flag goes on `human_confirmation_list.md` — never
+  delete a flag by editing the report; fix the translation or record
+  the human decision in the list.
+- A `FAIL` verdict with unfixable causes (e.g. source text genuinely
+  missing) is reported honestly as `status: partial` with the cause in
+  `limitations` — never edited into a PASS.
+
+### Step 6 — Build the bilingual document and the result
+
+1. Write `/app/output/translation.md`: for each paragraph in order, a
+   `## P001` heading, the source text in a quote block, then the
+   translation, then any `[UNCERTAIN]`/`[AMBIGUOUS]` notes. Headings,
+   captions, equations and references get the same treatment — they are
+   part of the document, not decoration.
+2. Copy `translation.json`, `glossary.json`,
+   `verification_report.json`, `human_confirmation_list.md` to
+   `/app/output/`.
+3. Assemble the structured result (never hand-write it):
+
+```bash
+python3 scripts/assemble_result.py --case /input/case.json \
+    --paragraphs /app/work/paragraphs.json \
+    --translation /app/work/translation.json \
+    --glossary /app/work/glossary.json \
+    --verification /app/work/verification_report.json \
+    --out /app/output/result.json [--status completed|partial]
+```
+
+`assemble_result.py` copies counts and verdicts from the artifacts and
+forces `status: partial` (or `failed` if there is no translation at
+all) whenever an artifact is missing or verification did not PASS.
+`result.json` fields: `case_id`, `status`, `task`,
+`source_lang`, `target_lang`, `translation`, `glossary`, `evidence`
+(source stats + verification summary + source files), `uncertainty`
+(one entry per flagged paragraph), `limitations`, `outputs`.
+
+## Dependencies and fallbacks
+
+| Need | Preferred | Fallback if absent |
+|---|---|---|
+| Text extraction | `pdftotext -layout` (poppler; platform resource `pdf-text-tool`) | Raw-byte recovery inside `extract_text.py` (lossy, flagged); then OCR (`ocr-tool`) or honest `partial` |
+| Runtime | Python 3 stdlib only (all scripts) | Node 24 is present on the dev VM but no script needs it |
+| Translation | The harness model, following `resources/translation-prompt.md` | None — if the model cannot translate a paragraph, mark `[UNCERTAIN]` and continue; never leave the ID out |
+| Negation map | `resources/negation-map.json` (EN→ZH) | Verify warns and skips the negation check; the other checks still run |
+| PDF rendering / LaTeX / pandoc / OCR | Platform resources `pdf-render-tool`, `latex-compiler`, `office-renderer`, `ocr-tool` | Not required by this skill; outputs are JSON + Markdown, no compilation step |
+
+Verified on the dev VM: Python 3.12.3, Node v24.22.1,
+`pdftotext`/`pdfinfo` 24.02.0 present, LibreOffice 24.2.7.2 present,
+**no** LaTeX, pandoc, tesseract, ghostscript, and **no** Python PDF
+libraries. The skill is written so the pinned evaluation image only
+needs Python 3 stdlib + (for PDFs) `pdftotext`; everything else
+degrades with an honest status instead of failing silently.
+
+## Limits (honest)
+
+- The scripts verify **tokens**, not translation quality: a fluent
+  mistranslation that keeps all numbers and terms will pass
+  `verify.py`. Quality judgement stays with the human reviewer and
+  the `human_confirmation_list.md`.
+- Glossary extraction proposes candidates from repeated phrases; it
+  will miss a term that appears once, and it lists singular/plural
+  variants separately. Manual review of the candidate list is part of
+  the workflow, not an optional extra.
+- The negation check is word-based: a negation expressed by a different
+  construction (e.g. Chinese word order or a positive paraphrase) is
+  flagged for human confirmation, not auto-failed.
+- Two-column PDFs with interleaved reading order can defeat
+  `pdftotext -layout`; if paragraph order looks wrong in
+  `paragraphs.json`, fix the order there before translating and record
+  the correction in `case-notes.md`.
+- Scanned/image-only PDFs, formulas rendered as images, and tables
+  stored as images cannot be translated from text: they are recorded as
+  `[UNCERTAIN: <reason>]` with page numbers, never hallucinated.
+- The skill does not translate a paper it has not read: it never uses a
+  pre-written answer, and it never invents a case result.
+
+## Self-check (run before you call the work done)
+
+1. `translation.json` has exactly the same paragraph IDs as
+   `paragraphs.json` — no missing, no extra, no duplicates.
+2. `verify.py` exits 0 (PASS) or every remaining issue is explained in
+   `limitations` with `status: partial`.
+3. Every locked glossary term appears in `glossary.json` exactly once.
+4. `result.json` has the correct `case_id`, an honest `status`, and a
+   non-empty `limitations` list whenever anything is uncertain.
+5. No file in the output claims a score, a benchmark result, or a fact
+   that was not produced by running the scripts on the actual input.
