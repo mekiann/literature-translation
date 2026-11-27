@@ -28,6 +28,18 @@ symbols and equation numbers (e.g. Eq. (3)), all figure/table numbers
 2021)), all gene/protein symbols, chemical formulas and abbreviations
 that have no locked glossary entry.
 
+- Numbers stay digits: never render a source digit as a target-language
+  word ("12" stays "12", not 十二). A number that appears in words in
+  the source ("twelve") stays in words.
+- Equations and formulas are copied verbatim, symbols and all; only the
+  surrounding prose is translated. An equation number such as (3) is
+  never dropped or renumbered.
+- Keep `[UNCERTAIN: ...]`, `[AMBIGUOUS: ...]` and `[NOTE: ...]` markers
+  exactly as written, brackets included; never close a marker you did
+  not open, and never leave one unclosed.
+- Table paragraphs (type `table`): translate cell by cell, keep the
+  column order and every number; do not turn the table into prose.
+
 RELATION RULES:
 - Pronouns (it, they, this, these, those) must refer to the same referent
   as in the source; if the referent is ambiguous in the source, keep the
