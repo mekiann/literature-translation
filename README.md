@@ -333,7 +333,7 @@ work dir, not in the submission.)
   workflow.
 - `scripts/preflight.py` enforces the platform resource limits before a
   run: at most 50 text files, each at most 500 KB, 2 MB total, no
-  symlinks. Current submission: 44 files, ~270 KB.
+  symlinks. Current submission: 39 files, ~195 KB.
 - The negation check is word-based; a negation expressed by a different
   construction is flagged for human confirmation, not auto-failed.
 - Two-column PDFs with interleaved reading order can defeat
