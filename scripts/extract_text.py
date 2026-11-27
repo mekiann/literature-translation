@@ -68,7 +68,14 @@ def main():
         if not cands:
             print("ERROR: no .pdf/.txt/.md input found in directory", file=sys.stderr)
             return 1
+        # Largest file wins, but say so: a large supplement must not
+        # silently replace the paper. If the pick looks wrong, pass the
+        # file path directly instead of the directory.
         src = max(cands, key=os.path.getsize)
+        skipped = sorted(c for c in cands if c != src)
+        if skipped:
+            print(f"NOTE: picked largest file {src}; skipped: "
+                  f"{', '.join(skipped)}", file=sys.stderr)
 
     method = None
     if src.lower().endswith(".pdf"):
