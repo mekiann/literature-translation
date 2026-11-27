@@ -1,0 +1,52 @@
+=== PAGE 1 ===
+SAMPLE INPUT 2 -- created by the skill author for local testing only.
+This is NOT an official case, NOT a real paper, and NOT a test answer.
+It exists only to exercise the table, equation, caption and
+already-in-target-language paths of extract_text.py / segment.py /
+glossary.py / verify.py end to end.
+
+An Oxygen Evolution Reaction Catalyst with Low Overpotential
+
+Abstract
+
+The oxygen evolution reaction limits the efficiency of water splitting.
+We report a nickel-iron catalyst whose overpotential at 10 mA cm-2 is
+0.32 V, which is 40% lower than the overpotential of the commercial
+catalyst reported by Wang & Li (2022). The Tafel slope is 48 mV dec-1,
+and the catalyst retains 95% of its activity after 100 hours.
+
+The results confirm the trend.
+
+1. Introduction
+
+Water splitting needs a better oxygen evolution reaction catalyst, but
+most catalysts degrade quickly. As shown in Eq. (2), the overpotential
+depends on the Tafel slope, and a lower Tafel slope means faster
+kinetics (Chen, 2020). Without a stable catalyst, the device cannot run
+for more than 24 hours, and it fails when the current exceeds 50 mA cm-2.
+
+Figure 1. Polarization curves for the catalysts in Table 1 show that
+the nickel-iron catalyst reaches 10 mA cm-2 at the lowest potential.
+The curves were recorded at 25 °C in 1 M KOH.
+
+Catalyst          Overpotential (V)    Tafel slope (mV dec-1)
+NiFe/C            0.32                 48
+Pt/C              0.45                 71
+IrO2              0.38                 62
+
+=== PAGE 2 ===
+2. Methods
+
+The catalyst was prepared by a hydrothermal method at 180 °C for 12
+hours. The loading was 0.5 mg cm-2 on carbon paper. The catalyst was
+tested against a reference electrode, and it showed drift after 100 cycles.
+
+E = E0 + 0.059 log(j/j0)    (2)
+
+本工作得到了国家自然科学基金的支持。实验数据已存入公共数据库。
+
+References
+
+[13] Wang & Li, Nature Catalysis, 2022.
+
+[14] Chen, Journal of Electrochemistry, 2020.
