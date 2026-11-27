@@ -16,6 +16,8 @@ Rules (deterministic, stdlib only):
   * Type classification (heuristic, recorded, never silently dropped):
       heading   -- short line, no final period, next line is a paragraph
       caption   -- starts with Fig./Figure/Table/Figure-number (EN or ZH)
+      table     -- two or more digit groups separated by wide (>=3 space)
+                   column gaps, as `pdftotext -layout` renders tables
       equation  -- contains '=' with math symbols and few words, or (n) number
       reference -- inside a References section, or starts with [n]
       paragraph -- default
@@ -37,6 +39,10 @@ import re
 SENT_END = re.compile(r"[.!?\u3002\uff01\uff1f\u2026][\"'\u201d\u2019\uff09)]?\s*$")
 CAPTION = re.compile(r"^(Fig\.|Figure|Table|Scheme|Algorithm)\b", re.I)
 CAPTION_ZH = re.compile(r"^(\u56fe|\u8868)\s*\d+")
+# A table row from `pdftotext -layout` keeps its columns apart with wide
+# gaps: a digit group, then 3+ spaces, then another cell. Two or more
+# such gaps in one block mark it as a table, not prose.
+TABLE_GAP = re.compile(r"\d[\d.,]*\s{3,}\S")
 REF_START = re.compile(r"^\[\d+\]\s")
 ABBR = ("et al.", "e.g.", "i.e.", "Fig.", "Eq.", "Dr.", "Prof.", "vs.",
         "No.", "pp.", "al.")
@@ -66,6 +72,8 @@ def classify(text, in_references):
         return "reference"
     if CAPTION.match(text) or CAPTION_ZH.match(text):
         return "caption"
+    if len(TABLE_GAP.findall(text)) >= 2:
+        return "table"
     if "=" in text and len(text.split()) <= 25 and re.search(r"[+\-*/^_(){}\[\]\\]", text):
         return "equation"
     if (len(text) <= 90 and not SENT_END.search(text)
@@ -157,17 +165,22 @@ def main():
         p["id"] = f"P{idx:03d}"
         p["sentences"] = split_sentences(p["text"]) if p["type"] in (
             "paragraph", "caption") else [p["text"]]
+        if p["type"] == "table":
+            p["flags"].append("table block: translate cell by cell, keep "
+                              "the column order and every number; do not "
+                              "turn the table into prose")
         if p["type"] == "paragraph" and not SENT_END.search(p["text"]):
             p["flags"].append("ends-mid-sentence: possible truncation at "
                               "page/column boundary; do not invent an ending")
         if p["text"] == "NO_TEXT_LAYER":
             p["flags"].append("no-text-layer")
-    # Reorder keys for readability
-    for p in paragraphs:
-        p = dict(sorted(p.items(), key=lambda kv: ["id", "page", "pages",
-                 "section", "type", "text", "sentences", "flags"].index(kv[0])
-                 if kv[0] in ["id", "page", "pages", "section", "type",
-                              "text", "sentences", "flags"] else 99))
+    # Reorder keys for readability (assign back into the list: rebinding
+    # the loop variable alone would leave the stored dicts unchanged).
+    for idx, p in enumerate(paragraphs):
+        paragraphs[idx] = dict(sorted(p.items(), key=lambda kv: ["id", "page", "pages",
+                     "section", "type", "text", "sentences", "flags"].index(kv[0])
+                     if kv[0] in ["id", "page", "pages", "section", "type",
+                                  "text", "sentences", "flags"] else 99))
 
     stats = {"total": len(paragraphs)}
     for p in paragraphs:
@@ -178,7 +191,8 @@ def main():
         json.dump(doc, f, ensure_ascii=False, indent=2)
     print(f"{stats['total']} paragraphs "
           f"({stats.get('paragraph', 0)} body, {stats.get('heading', 0)} headings, "
-          f"{stats.get('caption', 0)} captions, {stats.get('equation', 0)} equations, "
+          f"{stats.get('caption', 0)} captions, {stats.get('table', 0)} tables, "
+          f"{stats.get('equation', 0)} equations, "
           f"{stats.get('reference', 0)} references), {stats['flagged']} flagged -> {args.out}")
     return 0
 

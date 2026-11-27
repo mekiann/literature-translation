@@ -36,9 +36,14 @@ python3 scripts/verify.py --paragraphs work/paragraphs.json \
     --translation work/translation.json --glossary work/glossary.json \
     --out work/verification_report.json \
     --human-list work/human_confirmation_list.md
+python3 scripts/glossary.py check --glossary work/glossary.json \
+    --translation work/translation.json --out work/glossary_check.json
+# Second-pass review (resources/review-checklist.md): re-read each
+# translation against its source; write findings to work/review_report.json.
 python3 scripts/assemble_result.py --case /input/case.json \
     --paragraphs work/paragraphs.json --translation work/translation.json \
     --glossary work/glossary.json --verification work/verification_report.json \
+    --glossary-check work/glossary_check.json --review work/review_report.json \
     --out /app/output/result.json
 ```
 
@@ -65,7 +70,18 @@ python3 scripts/assemble_result.py --case /input/case.json \
 
 ```json
 {"blocking_issues": 0, "non_blocking_flags": 0,
- "missing_paragraphs": 0, "verdict": "PASS"}
+ "missing_paragraphs": 0, "sentence_count_drops": 0, "numbers_added": 0,
+ "verdict": "PASS"}
+```
+
+`review_report.json` (EXAMPLE — the review pass read both paragraphs
+against their source and found nothing to correct):
+
+```json
+{"paragraphs": [{"id": "P001", "findings": []},
+                {"id": "P002", "findings": []}],
+ "summary": {"total_findings": 0, "blocking": 0, "flags": 0,
+             "fixed": 0, "open": 0}}
 ```
 
 `result.json` (EXAMPLE):
@@ -73,7 +89,11 @@ python3 scripts/assemble_result.py --case /input/case.json \
 ```json
 {"case_id": "EXAMPLE-mini", "status": "completed",
  "task": "literature-translation", "source_lang": "en",
- "target_lang": "zh", "limitations": []}
+ "target_lang": "zh",
+ "metrics": {"coverage_rate": 1.0, "verification_verdict": "PASS",
+             "glossary_consistency_rate": 1.0,
+             "review_findings_total": 0, "review_findings_open": 0},
+ "limitations": []}
 ```
 
 The full local-test run on the larger 11-paragraph sample (same

@@ -2,169 +2,169 @@
   "source_file": "/tmp/lt-test/source.txt",
   "paragraphs": [
     {
+      "id": "P001",
       "page": 1,
       "pages": [
         1
       ],
       "section": "unknown",
-      "text": "SAMPLE INPUT -- created by the skill author for local testing only. This is NOT an official case, NOT a real paper, and NOT a test answer. It exists only to exercise extract_text.py / segment.py / glossary.py / verify.py end to end.",
       "type": "paragraph",
-      "flags": [],
-      "id": "P001",
+      "text": "SAMPLE INPUT -- created by the skill author for local testing only. This is NOT an official case, NOT a real paper, and NOT a test answer. It exists only to exercise extract_text.py / segment.py / glossary.py / verify.py end to end.",
       "sentences": [
         "SAMPLE INPUT -- created by the skill author for local testing only.",
         "This is NOT an official case, NOT a real paper, and NOT a test answer.",
         "It exists only to exercise extract_text.py / segment.py / glossary.py / verify.py end to end."
-      ]
+      ],
+      "flags": []
     },
     {
+      "id": "P002",
       "page": 1,
       "pages": [
         1
       ],
       "section": "unknown",
-      "text": "A Graph Neural Network Approach to Catalyst Screening",
       "type": "heading",
-      "flags": [],
-      "id": "P002",
+      "text": "A Graph Neural Network Approach to Catalyst Screening",
       "sentences": [
         "A Graph Neural Network Approach to Catalyst Screening"
-      ]
+      ],
+      "flags": []
     },
     {
+      "id": "P003",
       "page": 1,
       "pages": [
         1
       ],
       "section": "Abstract",
-      "text": "Abstract",
       "type": "heading",
-      "flags": [],
-      "id": "P003",
+      "text": "Abstract",
       "sentences": [
         "Abstract"
-      ]
+      ],
+      "flags": []
     },
     {
+      "id": "P004",
       "page": 1,
       "pages": [
         1
       ],
       "section": "Abstract",
-      "text": "Graph neural networks have attracted attention for catalyst screening. However, previous models did not account for surface defects, and they failed when the temperature exceeded 300 °C. In this work, we report a graph neural network that predicts adsorption energies within 0.12 eV of density functional theory values for 1,248 structures.",
       "type": "paragraph",
-      "flags": [],
-      "id": "P004",
+      "text": "Graph neural networks have attracted attention for catalyst screening. However, previous models did not account for surface defects, and they failed when the temperature exceeded 300 °C. In this work, we report a graph neural network that predicts adsorption energies within 0.12 eV of density functional theory values for 1,248 structures.",
       "sentences": [
         "Graph neural networks have attracted attention for catalyst screening.",
         "However, previous models did not account for surface defects, and they failed when the temperature exceeded 300 °C.",
         "In this work, we report a graph neural network that predicts adsorption energies within 0.12 eV of density functional theory values for 1,248 structures."
-      ]
+      ],
+      "flags": []
     },
     {
+      "id": "P005",
       "page": 1,
       "pages": [
         1
       ],
       "section": "1. Introduction",
-      "text": "1. Introduction",
       "type": "heading",
-      "flags": [],
-      "id": "P005",
+      "text": "1. Introduction",
       "sentences": [
         "1. Introduction"
-      ]
+      ],
+      "flags": []
     },
     {
+      "id": "P006",
       "page": 1,
       "pages": [
         1
       ],
       "section": "1. Introduction",
-      "text": "Catalyst screening is slow because density functional theory calculations are expensive. A single calculation can take 12 hours on 64 cores, and screening 1,248 candidates therefore requires months of compute time. Graph neural networks offer a faster alternative, but only if the model is trained on reliable data. Without careful validation, the model cannot be trusted for new materials.",
       "type": "paragraph",
-      "flags": [],
-      "id": "P006",
+      "text": "Catalyst screening is slow because density functional theory calculations are expensive. A single calculation can take 12 hours on 64 cores, and screening 1,248 candidates therefore requires months of compute time. Graph neural networks offer a faster alternative, but only if the model is trained on reliable data. Without careful validation, the model cannot be trusted for new materials.",
       "sentences": [
         "Catalyst screening is slow because density functional theory calculations are expensive.",
         "A single calculation can take 12 hours on 64 cores, and screening 1,248 candidates therefore requires months of compute time.",
         "Graph neural networks offer a faster alternative, but only if the model is trained on reliable data.",
         "Without careful validation, the model cannot be trusted for new materials."
-      ]
+      ],
+      "flags": []
     },
     {
+      "id": "P007",
       "page": 1,
       "pages": [
         1
       ],
       "section": "1. Introduction",
-      "text": "The graph neural network in Fig. 1 uses message passing over atomic graphs. As shown in Table 2, the model reaches a mean absolute error of 0.12 eV, which is 40% lower than the baseline reported by Smith et al. (2021) [12]. The improvement is not uniform: for oxides, the error is 0.08 eV, whereas for sulfides it is 0.21 eV (Eq. (3)).",
       "type": "paragraph",
-      "flags": [],
-      "id": "P007",
+      "text": "The graph neural network in Fig. 1 uses message passing over atomic graphs. As shown in Table 2, the model reaches a mean absolute error of 0.12 eV, which is 40% lower than the baseline reported by Smith et al. (2021) [12]. The improvement is not uniform: for oxides, the error is 0.08 eV, whereas for sulfides it is 0.21 eV (Eq. (3)).",
       "sentences": [
         "The graph neural network in Fig. 1 uses message passing over atomic graphs.",
         "As shown in Table 2, the model reaches a mean absolute error of 0.12 eV, which is 40% lower than the baseline reported by Smith et al. (2021) [12].",
         "The improvement is not uniform: for oxides, the error is 0.08 eV, whereas for sulfides it is 0.21 eV (Eq. (3))."
-      ]
+      ],
+      "flags": []
     },
     {
+      "id": "P008",
       "page": 2,
       "pages": [
         2
       ],
       "section": "2. Methods",
-      "text": "2. Methods",
       "type": "heading",
-      "flags": [],
-      "id": "P008",
+      "text": "2. Methods",
       "sentences": [
         "2. Methods"
-      ]
+      ],
+      "flags": []
     },
     {
+      "id": "P009",
       "page": 2,
       "pages": [
         2
       ],
       "section": "2. Methods",
-      "text": "We trained the graph neural network on 1,248 structures at 300 °C and validated it on 312 structures. The model was not trained on sulfides alone; sulfides made up only 15% of the training set. This limitation is discussed in Section 4.",
       "type": "paragraph",
-      "flags": [],
-      "id": "P009",
+      "text": "We trained the graph neural network on 1,248 structures at 300 °C and validated it on 312 structures. The model was not trained on sulfides alone; sulfides made up only 15% of the training set. This limitation is discussed in Section 4.",
       "sentences": [
         "We trained the graph neural network on 1,248 structures at 300 °C and validated it on 312 structures.",
         "The model was not trained on sulfides alone; sulfides made up only 15% of the training set.",
         "This limitation is discussed in Section 4."
-      ]
+      ],
+      "flags": []
     },
     {
+      "id": "P010",
       "page": 2,
       "pages": [
         2
       ],
       "section": "References",
-      "text": "References",
       "type": "heading",
-      "flags": [],
-      "id": "P010",
+      "text": "References",
       "sentences": [
         "References"
-      ]
+      ],
+      "flags": []
     },
     {
+      "id": "P011",
       "page": 2,
       "pages": [
         2
       ],
       "section": "References",
-      "text": "[12] Smith et al., Journal of Catalysis, 2021.",
       "type": "reference",
-      "flags": [],
-      "id": "P011",
+      "text": "[12] Smith et al., Journal of Catalysis, 2021.",
       "sentences": [
         "[12] Smith et al., Journal of Catalysis, 2021."
-      ]
+      ],
+      "flags": []
     }
   ],
   "stats": {

@@ -7,6 +7,8 @@ Usage:
         --translation work/translation.json \
         --glossary work/glossary.json \
         --verification work/verification_report.json \
+        [--glossary-check work/glossary_check.json] \
+        [--review work/review_report.json] \
         --out /app/output/result.json [--status completed|partial]
 
 The script never invents results: it copies counts and verdicts from the
@@ -14,6 +16,10 @@ artifacts that actually exist, and records every missing artifact in
 `limitations`. If a required artifact is absent, status is forced to
 "partial" and the gap is listed. `case_id` comes from case.json
 (field `case_id`, else `id`, else the file stem) -- never guessed.
+The `metrics` block in result.json is computed from those same artifacts
+(coverage rate, verification verdict, glossary consistency, open review
+findings) so the improvement over a baseline can be checked from the
+result alone, without trusting any prose claim.
 """
 import argparse
 import json
@@ -34,6 +40,8 @@ def main():
     ap.add_argument("--translation")
     ap.add_argument("--glossary")
     ap.add_argument("--verification")
+    ap.add_argument("--glossary-check")
+    ap.add_argument("--review")
     ap.add_argument("--out", required=True)
     ap.add_argument("--status", default="completed",
                     choices=["completed", "partial", "failed"])
@@ -46,6 +54,8 @@ def main():
     trans = load(args.translation)
     gloss = load(args.glossary)
     verif = load(args.verification)
+    gloss_check = load(args.glossary_check)
+    review = load(args.review)
 
     limitations = []
     if not paras:
@@ -67,6 +77,40 @@ def main():
             f"{verif['summary']['blocking_issues']} blocking issues, "
             f"{verif['summary']['non_blocking_flags']} flags -- see "
             f"human_confirmation_list.md")
+    if gloss_check and not gloss_check.get("consistent"):
+        limitations.append(
+            f"glossary check: {len(gloss_check.get('violations', []))} "
+            f"violations -- see glossary_check.json")
+    review_open = 0
+    if review:
+        review_open = review.get("summary", {}).get("open", 0)
+        if review_open:
+            limitations.append(
+                f"review pass: {review_open} findings still open -- see "
+                f"review_report.json")
+
+    # Metrics: computed only from the artifacts above, never asserted.
+    metrics = {}
+    if paras and trans:
+        n_src = len(paras.get("paragraphs", []))
+        n_tr = len(trans.get("paragraphs", []))
+        metrics["coverage_rate"] = (round(n_tr / n_src, 4) if n_src else 0)
+    if verif:
+        metrics["verification_verdict"] = verif.get("summary", {}).get("verdict")
+        metrics["blocking_issues"] = verif.get("summary", {}).get("blocking_issues")
+        metrics["non_blocking_flags"] = verif.get("summary", {}).get("non_blocking_flags")
+        metrics["sentence_count_drops"] = verif.get("summary", {}).get("sentence_count_drops")
+        metrics["numbers_added"] = verif.get("summary", {}).get("numbers_added")
+    if gloss:
+        metrics["glossary_terms_locked"] = len(gloss.get("terms", []))
+    if gloss_check:
+        occ = gloss_check.get("term_occurrences_checked", 0)
+        vio = len(gloss_check.get("violations", []))
+        metrics["glossary_consistency_rate"] = (
+            round((occ - vio) / occ, 4) if occ else None)
+    if review:
+        metrics["review_findings_total"] = review.get("summary", {}).get("total_findings")
+        metrics["review_findings_open"] = review_open
 
     status = args.status
     if limitations and status == "completed":
@@ -92,12 +136,15 @@ def main():
             {"paragraph": p["id"], "note": "; ".join(p.get("flags", []))}
             for p in (paras or {}).get("paragraphs", []) if p.get("flags")
         ],
+        "metrics": metrics,
         "limitations": limitations,
         "outputs": {
             "translation_json": "translation.json",
             "translation_markdown": "translation.md",
             "glossary": "glossary.json",
             "verification_report": "verification_report.json",
+            "glossary_check": "glossary_check.json",
+            "review_report": "review_report.json",
             "human_confirmation_list": "human_confirmation_list.md",
         },
     }

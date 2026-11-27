@@ -100,6 +100,9 @@
     "blocking_issues": 0,
     "non_blocking_flags": 0,
     "missing_paragraphs": 0,
+    "sentence_count_drops": 0,
+    "numbers_added": 0,
+    "much_shorter_paragraphs": 0,
     "verdict": "PASS"
   }
 }

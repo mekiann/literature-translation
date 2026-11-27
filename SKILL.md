@@ -5,6 +5,11 @@ description: Translate a scientific paper into a bilingual, paragraph-aligned do
 
 # Literature Translation — glossary-driven, paragraph-aligned, verifiable
 
+**Version 1.1** (2026-11-27). Changes: second-pass review (Step 5b),
+sentence-count / numbers-added / much-shorter checks in `verify.py`,
+table-block detection in `segment.py`, computed `metrics` in
+`result.json`, resume rule for translation. See `CHANGELOG.md`.
+
 ## When to use this skill
 
 Use it when the task is to translate a real scientific paper (or a defined
@@ -28,8 +33,10 @@ In `/app/output/` (work in `/app/work/`):
 | `translation.md` | Human-readable side-by-side bilingual text, same paragraph IDs, same order. |
 | `glossary.json` | Locked glossary: exactly one translation per accepted term. |
 | `verification_report.json` | Output of `scripts/verify.py`: coverage, per-paragraph issues and flags, verdict PASS/FAIL. |
+| `glossary_check.json` | Output of `scripts/glossary.py check`: term occurrences checked vs violations. |
+| `review_report.json` | Output of the Step 5b review pass: per-paragraph findings (blocking / flag, fixed / open). |
 | `human_confirmation_list.md` | Every flagged item with its paragraph ID, for a human to confirm. |
-| `result.json` | Structured result with `case_id`, `status`, `sources`, `uncertainty`, `limitations`. Built by `scripts/assemble_result.py`. |
+| `result.json` | Structured result with `case_id`, `status`, `sources`, `uncertainty`, `limitations`, `metrics`. Built by `scripts/assemble_result.py`. |
 
 ## Workflow
 
@@ -121,6 +128,21 @@ that matter most:
   stay continuous. Append each finished batch to
   `/app/work/translation.json` immediately — a crash must not lose
   finished paragraphs.
+- **Resume, don't restart.** If `/app/work/translation.json` already
+  contains finished paragraphs (a previous run crashed or was paused),
+  skip the IDs that are already there and translate only the missing
+  ones. Verify the resumed file first: every existing entry must have a
+  non-empty translation and the same `source_text` as `paragraphs.json`
+  for that ID; drop and re-translate any entry that fails that check.
+- **Already in the target language.** If a paragraph is already written
+  in the target language (e.g. a Chinese paragraph inside an English
+  paper being translated EN→ZH), copy it unchanged, record
+  `[NOTE: already in target language]` in the rationale, and do not
+  re-translate it. Mixed-language sources are normal; translating a
+  paragraph into its own language is not.
+- **Table paragraphs** (type `table` in `paragraphs.json`): translate
+  cell by cell, keep the column order and every number; do not turn the
+  table into prose sentences.
 - **Locked glossary is mandatory, not advisory.** Every occurrence of a
   locked term uses exactly its locked translation. If a locked
   translation is wrong, fix the glossary and re-translate the affected
@@ -163,11 +185,20 @@ python3 scripts/glossary.py check --glossary /app/work/glossary.json \
 
 `verify.py` checks, per paragraph: **coverage** (every source ID
 present exactly once), **numbers** (every numeric token preserved),
-**units** (number-attached units preserved), **formulas/equation
+**numbers-added** (a number in the translation that is not in the source
+is flagged — invented numbers are never acceptable), **sentence-count**
+(the translation must not contain fewer sentences than the source; a
+drop flags a possible summary instead of a translation),
+**much-shorter** (a body paragraph under 25% of its source length is
+flagged), **units** (number-attached units preserved), **formulas/equation
 numbers**, **figure/table numbers**, **citations**, **negation**
 (source negation words must have a target-language counterpart from
 `resources/negation-map.json`), and **glossary consistency**. It exits
-0 on PASS, 1 on blocking issues, 2 on flags only.
+0 on PASS, 1 on blocking issues, 2 on flags only. The sentence-count,
+numbers-added and much-shorter checks are flags, not blocking issues:
+Chinese legitimately merges short clauses and renders some numbers
+differently, so each flag must be confirmed or fixed in the review pass
+(Step 5b), not auto-failed and not ignored.
 
 - Fix every blocking issue (missing paragraph, lost number, changed
   figure/table/citation) in the translation and re-run the verifier.
@@ -178,6 +209,30 @@ numbers**, **figure/table numbers**, **citations**, **negation**
   missing) is reported honestly as `status: partial` with the cause in
   `limitations` — never edited into a PASS.
 
+### Step 5b — Second-pass review (mandatory, not optional)
+
+`verify.py` checks tokens, not meaning: a fluent mistranslation that
+keeps every number and term passes it. So before assembling the result,
+re-read every translation against its source with
+`resources/review-checklist.md` — sentence coverage, no added content,
+pronoun referents, negation/qualifier scope, connective direction,
+term consistency across title / abstract / body / captions, numbers
+attached to the right thing, tables kept tabular, uncertainty honesty.
+Review in batches of at most 5 paragraphs per model call and write
+findings to `/app/work/review_report.json` as you go (same append-early
+rule as translation). Every `sentence-count-drop`, `number-added` and
+`negation-unverified` flag from Step 5 must have a review finding
+(fixed or accepted with a reason).
+
+1. Fix every `blocking` finding in `translation.json` (re-translate the
+   affected paragraph, never patch the report).
+2. Re-run `verify.py` and `glossary.py check` on the fixed translation.
+3. If a fix changed any glossary term, re-check term consistency in
+   *every* paragraph that uses the term, not just the fixed one.
+4. Open `flag` findings stay open and are reported honestly in
+   `result.json` limitations — never delete a finding to get a clean
+   report.
+
 ### Step 6 — Build the bilingual document and the result
 
 1. Write `/app/output/translation.md`: for each paragraph in order, a
@@ -186,7 +241,8 @@ numbers**, **figure/table numbers**, **citations**, **negation**
    captions, equations and references get the same treatment — they are
    part of the document, not decoration.
 2. Copy `translation.json`, `glossary.json`,
-   `verification_report.json`, `human_confirmation_list.md` to
+   `verification_report.json`, `glossary_check.json`,
+   `review_report.json`, `human_confirmation_list.md` to
    `/app/output/`.
 3. Assemble the structured result (never hand-write it):
 
@@ -196,6 +252,8 @@ python3 scripts/assemble_result.py --case /input/case.json \
     --translation /app/work/translation.json \
     --glossary /app/work/glossary.json \
     --verification /app/work/verification_report.json \
+    --glossary-check /app/work/glossary_check.json \
+    --review /app/work/review_report.json \
     --out /app/output/result.json [--status completed|partial]
 ```
 
@@ -205,7 +263,10 @@ all) whenever an artifact is missing or verification did not PASS.
 `result.json` fields: `case_id`, `status`, `task`,
 `source_lang`, `target_lang`, `translation`, `glossary`, `evidence`
 (source stats + verification summary + source files), `uncertainty`
-(one entry per flagged paragraph), `limitations`, `outputs`.
+(one entry per flagged paragraph), `metrics` (coverage rate,
+verification verdict and flag counts, glossary consistency rate,
+review findings — all computed from the artifacts, never asserted),
+`limitations`, `outputs`.
 
 ## Dependencies and fallbacks
 
@@ -228,8 +289,15 @@ degrades with an honest status instead of failing silently.
 
 - The scripts verify **tokens**, not translation quality: a fluent
   mistranslation that keeps all numbers and terms will pass
-  `verify.py`. Quality judgement stays with the human reviewer and
-  the `human_confirmation_list.md`.
+  `verify.py`. That is what the Step 5b review pass is for — but the
+  review pass is itself model-based, so it can miss a subtle
+  mistranslation and can raise a false flag on a legitimate choice.
+  Quality judgement ultimately stays with the human reviewer and the
+  `human_confirmation_list.md`.
+- The sentence-count check is a heuristic: Chinese legitimately merges
+  short English clauses, and a long English sentence can become two
+  Chinese sentences. A `sentence-count-drop` flag is a prompt to look,
+  not a verdict.
 - Glossary extraction proposes candidates from repeated phrases; it
   will miss a term that appears once, and it lists singular/plural
   variants separately. Manual review of the candidate list is part of
@@ -254,7 +322,11 @@ degrades with an honest status instead of failing silently.
 2. `verify.py` exits 0 (PASS) or every remaining issue is explained in
    `limitations` with `status: partial`.
 3. Every locked glossary term appears in `glossary.json` exactly once.
-4. `result.json` has the correct `case_id`, an honest `status`, and a
-   non-empty `limitations` list whenever anything is uncertain.
-5. No file in the output claims a score, a benchmark result, or a fact
+4. `review_report.json` exists, covers every paragraph ID (empty
+   `findings` where there was nothing to report), and has zero `open`
+   `blocking` findings — or the open ones are explained in `limitations`.
+5. `result.json` has the correct `case_id`, an honest `status`, a
+   `metrics` block computed from the artifacts, and a non-empty
+   `limitations` list whenever anything is uncertain.
+6. No file in the output claims a score, a benchmark result, or a fact
    that was not produced by running the scripts on the actual input.

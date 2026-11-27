@@ -115,19 +115,36 @@
       "blocking_issues": 0,
       "non_blocking_flags": 0,
       "missing_paragraphs": 0,
+      "sentence_count_drops": 0,
+      "numbers_added": 0,
+      "much_shorter_paragraphs": 0,
       "verdict": "PASS"
     },
     "source_files": [
-      "examples/sample-source.txt"
+      "see /input/case.json"
     ]
   },
   "uncertainty": [],
+  "metrics": {
+    "coverage_rate": 1.0,
+    "verification_verdict": "PASS",
+    "blocking_issues": 0,
+    "non_blocking_flags": 0,
+    "sentence_count_drops": 0,
+    "numbers_added": 0,
+    "glossary_terms_locked": 3,
+    "glossary_consistency_rate": 1.0,
+    "review_findings_total": 0,
+    "review_findings_open": 0
+  },
   "limitations": [],
   "outputs": {
     "translation_json": "translation.json",
     "translation_markdown": "translation.md",
     "glossary": "glossary.json",
     "verification_report": "verification_report.json",
+    "glossary_check": "glossary_check.json",
+    "review_report": "review_report.json",
     "human_confirmation_list": "human_confirmation_list.md"
   }
 }

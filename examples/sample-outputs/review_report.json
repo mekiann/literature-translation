@@ -1,0 +1,55 @@
+{
+  "paragraphs": [
+    {
+      "id": "P001",
+      "findings": []
+    },
+    {
+      "id": "P002",
+      "findings": []
+    },
+    {
+      "id": "P003",
+      "findings": []
+    },
+    {
+      "id": "P004",
+      "findings": []
+    },
+    {
+      "id": "P005",
+      "findings": []
+    },
+    {
+      "id": "P006",
+      "findings": []
+    },
+    {
+      "id": "P007",
+      "findings": []
+    },
+    {
+      "id": "P008",
+      "findings": []
+    },
+    {
+      "id": "P009",
+      "findings": []
+    },
+    {
+      "id": "P010",
+      "findings": []
+    },
+    {
+      "id": "P011",
+      "findings": []
+    }
+  ],
+  "summary": {
+    "total_findings": 0,
+    "blocking": 0,
+    "flags": 0,
+    "fixed": 0,
+    "open": 0
+  }
+}

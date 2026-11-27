@@ -29,6 +29,20 @@ to a paragraph is recorded as "skipped", never as a pass):
   8. glossary     -- if a glossary is supplied, every locked translation
                       must be used consistently (delegates to the same
                       logic as glossary.py check).
+  9. sentence-count -- per paragraph / caption: the translation must not
+                      contain fewer sentences than the source (a dropped
+                      sentence usually means the paragraph was summarised
+                      instead of translated). A drop is a FLAG, not a
+                      failure: Chinese legitimately merges short clauses,
+                      so the reviewer confirms or fixes it.
+ 10. numbers-added -- a numeric token in the translation that does not
+                      occur in the source is flagged (an invented number
+                      is never acceptable). Also a FLAG: a number rendered
+                      in target-language words is a translation choice the
+                      reviewer must confirm.
+ 11. much-shorter  -- a body paragraph whose translation is under 25% of
+                      the source length (and source > 120 chars) is
+                      flagged as possibly summarised.
 
 Output: verification_report.json with per-paragraph results, a summary
 count, and a human_confirmation_list.md with every flagged item and the
@@ -40,6 +54,34 @@ import argparse
 import json
 import re
 import sys
+
+SENT_ABBR = ("et al.", "e.g.", "i.e.", "Fig.", "Eq.", "Dr.", "Prof.",
+             "vs.", "No.", "pp.", "al.", "Sec.", "Eqs.")
+
+
+def count_sentences(text):
+    """Count sentence units, EN- and ZH-aware.
+
+    Splits after a terminal mark (English . ! ? or Chinese 。！？) when
+    the next character is not a digit (so 0.12 does not split), then
+    re-joins fragments that end in a known abbreviation (et al., Fig.).
+    Chinese sentences end in 。 with no following space, so the split
+    must not require whitespace after the mark.
+    """
+    parts = re.split(r"(?<=[.!?\u2026\u3002\uff01\uff1f])(?![0-9])", text.strip())
+    out, buf = [], ""
+    for p in parts:
+        buf = (buf + p).strip() if buf else p.strip()
+        if not buf:
+            continue
+        if any(buf.endswith(a) for a in SENT_ABBR):
+            continue
+        out.append(buf)
+        buf = ""
+    if buf:
+        out.append(buf)
+    return len([s for s in out if s.strip()])
+
 
 NUMBER = re.compile(r"\d+(?:[.,]\d+)*(?:\s*[-–—]\s*\d+(?:[.,]\d+)*)?%?")
 UNITS = ["nm", "µm", "μm", "mm", "cm", "mL", "µL", "μL", "mg", "g", "kg",
@@ -61,13 +103,18 @@ def norm_num(tok):
     return re.sub(r"[\s,]", "", tok).replace("–", "-").replace("—", "-")
 
 
-def check_paragraph(src, tgt, glossary_terms, neg_map):
+def check_paragraph(src, tgt, glossary_terms, neg_map, ptype="paragraph"):
     issues, flags = [], []
     src_nums = [norm_num(t) for t in NUMBER.findall(src)]
     tgt_nums = [norm_num(t) for t in NUMBER.findall(tgt)]
     for n in src_nums:
         if n not in tgt_nums:
             issues.append({"kind": "number-missing", "token": n})
+    # Numbers invented in the translation (present in target, absent in
+    # source) are flagged, never silently accepted. A number legitimately
+    # rendered in target-language words also lands here for human review.
+    for n in sorted(set(tgt_nums) - set(src_nums)):
+        flags.append({"kind": "number-added", "token": n})
     # Units: only checked when attached to a number in the source
     # (e.g. "300 °C", "12 mg"), so a bare letter such as "A" (ampere)
     # never matches the English article "A".
@@ -99,6 +146,24 @@ def check_paragraph(src, tgt, glossary_terms, neg_map):
             if targets and not any(t in tgt for t in targets):
                 flags.append({"kind": "negation-unverified", "token": neg.strip(),
                               "expected_one_of": targets})
+    # Sentence-level completeness: a translation with fewer sentences
+    # than its source usually summarised instead of translating. Only
+    # applied to body paragraphs and captions, where sentences exist;
+    # headings, equations, tables and references have no sentence
+    # structure to compare.
+    if ptype in ("paragraph", "caption"):
+        n_src_sent = count_sentences(src)
+        n_tgt_sent = count_sentences(tgt)
+        if n_src_sent >= 2 and n_tgt_sent < n_src_sent:
+            flags.append({"kind": "sentence-count-drop",
+                          "token": f"source {n_src_sent} sentences -> "
+                                   f"translation {n_tgt_sent} sentences",
+                          "source_sentences": n_src_sent,
+                          "translation_sentences": n_tgt_sent})
+        if ptype == "paragraph" and len(src) > 120 and len(tgt) < 0.25 * len(src):
+            flags.append({"kind": "translation-much-shorter",
+                          "token": f"source {len(src)} chars -> "
+                                   f"translation {len(tgt)} chars"})
     return issues, flags
 
 
@@ -147,6 +212,7 @@ def main():
                           "missing_ids": missing, "extra_ids": extra,
                           "duplicated_ids": sorted(set(dup_ids))}
     n_blocking = n_flags = 0
+    n_sent_drop = n_num_added = n_short = 0
     for pid in sorted(src_by_id):
         p = src_by_id[pid]
         if pid not in tr_by_id:
@@ -164,9 +230,12 @@ def main():
             n_blocking += 1
             continue
         issues, flags = check_paragraph(p["text"], tgt, glossary_terms,
-                                        neg_map)
+                                        neg_map, p.get("type", "paragraph"))
         n_blocking += len(issues)
         n_flags += len(flags)
+        n_sent_drop += sum(1 for f in flags if f["kind"] == "sentence-count-drop")
+        n_num_added += sum(1 for f in flags if f["kind"] == "number-added")
+        n_short += sum(1 for f in flags if f["kind"] == "translation-much-shorter")
         report["paragraphs"].append(
             {"id": pid, "page": p.get("page"), "type": p.get("type"),
              "status": "ok" if not issues else "issues",
@@ -174,6 +243,9 @@ def main():
     report["summary"] = {"blocking_issues": n_blocking,
                          "non_blocking_flags": n_flags,
                          "missing_paragraphs": len(missing),
+                         "sentence_count_drops": n_sent_drop,
+                         "numbers_added": n_num_added,
+                         "much_shorter_paragraphs": n_short,
                          "verdict": ("PASS" if n_blocking == 0 and not missing
                                      else "FAIL")}
     with open(args.out, "w", encoding="utf-8") as f:
