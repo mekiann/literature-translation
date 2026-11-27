@@ -13,7 +13,7 @@ papers. It targets the four failure modes in the task statement:
 | 术语稳 (terminology) | Terms are extracted from the source, locked to exactly one translation in `glossary.json`, and enforced by two independent checks (`glossary.py check`, `verify.py`). The glossary is executed, not just written in a prompt. |
 | 段落全 (paragraph completeness) | The source is segmented into numbered paragraphs (`P001…`) with page/section provenance; the translation must contain every ID exactly once, and `verify.py` fails otherwise. Cross-page/column joins are handled in the segmenter. |
 | 关系准 (relations) | The translation prompt has explicit rules for pronoun referents, negation/qualifier scope, causal vs concessive connectives, and verbatim protection of numbers, units, formulas, figure/table numbers and citations. `verify.py` checks all of those tokens mechanically. |
-| 可核验 (verifiability) | Every translated paragraph carries its source text, a one-sentence rationale, and explicit `[UNCERTAIN]`/`[AMBIGUOUS]` markers. Verification output and a human-confirmation list are part of the deliverables. New in v1.1: a second-pass review (`resources/review-checklist.md`) re-reads every translation against its source for meaning — sentence coverage, referents, negation scope, connective direction — and records findings in `review_report.json`; `verify.py` also flags dropped sentences, invented numbers and suspiciously short paragraphs. |
+| 可核验 (verifiability) | Every translated paragraph carries its source text, a one-sentence rationale, and explicit `[UNCERTAIN]`/`[AMBIGUOUS]` markers. Verification output and a human-confirmation list are part of the deliverables. New in v1.1: a second-pass review (`resources/review-checklist.md`) re-reads every translation against its source for meaning — sentence coverage, referents, negation scope, connective direction — and records findings in `review_report.json`; `verify.py` also flags dropped sentences, invented numbers and suspiciously short paragraphs. New in v1.2: the verifier also catches leftover source-language text, dropped inline equation references, expanded citation forms, unclosed markers and rejected glossary variants; a back-translation spot-check (`resources/backtranslation-checklist.md`) round-trips the riskiest paragraphs; `scripts/preflight.py` catches setup errors before any model budget is spent. |
 
 ## Files in this submission
 
@@ -21,19 +21,23 @@ papers. It targets the four failure modes in the task statement:
 |---|---|
 | `SKILL.md` | The skill itself: workflow, rules, dependencies, limits, self-check. |
 | `scripts/extract_text.py` | PDF/text → `source.txt` with `=== PAGE n ===` markers (`pdftotext -layout`, stdlib fallback). |
+| `scripts/preflight.py` | New in v1.2: pre-run check — Python version, `pdftotext` presence, required files, SKILL.md frontmatter, JSON resources, GITHUB_URL.txt, script compilation, platform file/size limits. |
 | `scripts/segment.py` | `source.txt` → `paragraphs.json` (IDs, pages, sections, types, sentences, flags). |
-| `scripts/glossary.py` | `extract`: candidate terms → CSV. `check`: locked-glossary enforcement against a translation. |
-| `scripts/verify.py` | Coverage / numbers / numbers-added / sentence-count / much-shorter / units / formulas / figures-tables / citations / negation / glossary check → `verification_report.json` + `human_confirmation_list.md`. |
+| `scripts/glossary.py` | `extract`: candidate terms → CSV (phrases, single-word terms, table headers). `check`: locked-glossary enforcement against a translation, including rejected `variants`. |
+| `scripts/verify.py` | Coverage / numbers / numbers-added / sentence-count / much-shorter / units / formulas / equation references / figures-tables / citations (bracket, author-year, narrative) / negation / glossary consistency / glossary variants / marker balance / untranslated fragments → `verification_report.json` + `human_confirmation_list.md`. |
 | `scripts/assemble_result.py` | Assembles `result.json` from the work artifacts, including a computed `metrics` block; never invents counts or status. |
 | `resources/translation-prompt.md` | Per-paragraph translation prompt template + batching rule. |
-| `resources/review-checklist.md` | Second-pass review checklist + prompt (Step 5b): sentence coverage, referents, negation scope, connective direction, cross-document term consistency. |
-| `resources/glossary-template.json` | Shape of the locked `glossary.json`. |
+| `resources/review-checklist.md` | Second-pass review checklist + prompt (Step 5b): sentence coverage, referents, negation scope, connective direction, cross-document term consistency, untranslated fragments, marker balance. |
+| `resources/backtranslation-checklist.md` | New in v1.2: back-translation spot-check (Step 5c) — round-trip up to 3 high-risk paragraphs and compare protected tokens. |
+| `resources/glossary-template.json` | Shape of the locked `glossary.json` (now with an optional `variants` list of rejected renderings). |
 | `resources/negation-map.json` | EN negation/qualifier words → ZH counterparts used by `verify.py`. |
-| `CHANGELOG.md` | Version history (v1.0 → v1.1). |
+| `CHANGELOG.md` | Version history (v1.0 → v1.1 → v1.2). |
 | `GITHUB_URL.txt` | Public link to this work: https://github.com/mekiann/literature-translation (line 2: `SKILL.md`). |
 | `examples/sample-source.txt` | SAMPLE input created by the author for local testing (not a real paper, not an official case). |
+| `examples/sample-source-2.txt` | New in v1.2: second SAMPLE input exercising the paths sample 1 never touches — a table block, an equation, a figure caption, an already-Chinese paragraph, and a short body sentence containing a section word ("The results confirm the trend."). |
 | `examples/minimal-example.md` | One minimal call example with labelled EXAMPLE output. |
-| `examples/sample-outputs/` | Outputs of the local test run on the sample (labelled SAMPLE). |
+| `examples/sample-outputs/` | Outputs of the local test run on sample 1 (labelled SAMPLE). |
+| `examples/sample-outputs-2/` | New in v1.2: outputs of the local test run on sample 2 (labelled SAMPLE), including `backtranslation_report.json`. |
 
 ## How to run it on a case (exact steps)
 
@@ -45,6 +49,10 @@ to the skill directory.
 # 0. Discover the input
 cat /input/case.json          # record case_id; find the source material
 cat task.md
+
+# 0b. Preflight (new in v1.2) — fix setup errors before spending budget
+python3 scripts/preflight.py
+#    exit 1 = fix the listed errors first; exit 0 = go.
 
 # 1. Extract
 python3 scripts/extract_text.py --input <source.pdf|source.txt> \
@@ -85,6 +93,13 @@ python3 scripts/glossary.py check --glossary /app/work/glossary.json \
 #    paragraphs; write findings to /app/work/review_report.json as you
 #    go. Fix every blocking finding, re-run verify + glossary check.
 
+# 5c. Back-translation spot-check (new in v1.2, mandatory; see
+#    resources/backtranslation-checklist.md) — at most 3 paragraphs with
+#    the most numbers/negations, translated back without looking at the
+#    source; compare protected tokens. Write findings to
+#    /app/work/backtranslation_report.json. Fix mismatches in the forward
+#    translation, then re-run verify + glossary check.
+
 # 6. Bilingual document + result
 #    Write /app/output/translation.md (## P001 headings, source in a quote
 #    block, then the translation, then any [UNCERTAIN] notes).
@@ -97,6 +112,7 @@ python3 scripts/assemble_result.py --case /input/case.json \
     --verification /app/work/verification_report.json \
     --glossary-check /app/work/glossary_check.json \
     --review /app/work/review_report.json \
+    --backtranslation /app/work/backtranslation_report.json \
     --out /app/output/result.json
 ```
 
@@ -148,13 +164,15 @@ excerpt from the new field to smoke-test the pipeline before a real run.
 
 ## Local test (what was actually run)
 
-Sample input: `examples/sample-source.txt` — an 11-paragraph invented
+Sample 1: `examples/sample-source.txt` — an 11-paragraph invented
 excerpt written by the author (title, abstract, introduction, methods,
 references; contains repeated terms, numbers, units, a figure/table
 reference, a citation, an equation number and negations). It is
 labelled SAMPLE everywhere and is **not** an official case.
 
-Commands run (2026-11-27, dev VM, skill v1.1):
+Commands run (2026-11-27, dev VM, skill v1.1; re-run 2026-11-28 with
+the v1.2 scripts as a regression check — identical segmentation, still
+PASS with 0 flags):
 
 ```bash
 python3 scripts/extract_text.py --input examples/sample-source.txt --out /tmp/lt-test/source.txt
@@ -212,15 +230,110 @@ segmenter fix (key-reorder loop that rebound the loop variable instead
 of writing back) was verified by the re-run above: `paragraphs.json`
 keys now come out in the intended order with identical content.
 
+## Local test 2 — sample 2 (v1.2, 2026-11-28)
+
+Sample 2: `examples/sample-source-2.txt` — a 16-paragraph invented
+excerpt written by the author for the paths sample 1 never exercises:
+a table block, an equation paragraph, a figure caption, a paragraph
+already written in the target language, a short body sentence that
+contains a section word ("The results confirm the trend."), a narrative
+citation (`Wang & Li (2022)`), an author-year citation (`(Chen, 2020)`),
+an inline equation reference (`Eq. (2)`), and an ambiguous pronoun
+(`it` = the catalyst or the reference electrode). Labelled SAMPLE
+everywhere; **not** an official case.
+
+Commands run (2026-11-28, dev VM, skill v1.2; work dir
+`~/workspace/bohrium/lt-work-2/`, outputs copied to
+`examples/sample-outputs-2/`):
+
+```bash
+python3 scripts/preflight.py --root <submission-dir>
+# -> preflight: 33 files, 210142 bytes, 0 errors, 0 warnings
+python3 scripts/extract_text.py --input examples/sample-source-2.txt --out work/source.txt
+# -> extracted 1998 bytes via plain-text passthrough
+python3 scripts/segment.py --input work/source.txt --out work/paragraphs.json
+# -> 16 paragraphs (6 body, 5 headings, 1 captions, 1 tables, 1 equations,
+#    2 references), 1 flagged (the table block, informational)
+#    "The results confirm the trend." is type paragraph, not heading
+#    (v1.2 section-heading fix); the two-sentence Chinese paragraph
+#    counts 2 sentences (v1.2 ZH sentence-split fix); the disclaimer
+#    counts 3 sentences, not 7 (v1.2 file-extension fix).
+python3 scripts/glossary.py extract --paragraphs work/paragraphs.json \
+    --out work/glossary_candidates.csv --min-count 2
+# -> 6 candidate terms: catalyst (5), overpotential (3), Tafel slope (3),
+#    nickel iron catalyst (2), oxygen evolution reaction (2),
+#    water splitting (2) — the single-word key terms "catalyst" and
+#    "overpotential" are proposed only by the v1.2 extractor (v1.1
+#    proposed 4 terms and missed both).
+# Glossary locked by hand from the candidates (7 terms, incl. the
+# manually added single-occurrence "reference electrode" and the rejected
+# variants 析氧反应 for "oxygen evolution reaction" and 超电势 for
+# "overpotential"); translation done paragraph by paragraph per the skill.
+python3 scripts/verify.py --paragraphs work/paragraphs.json \
+    --translation work/translation.json --glossary work/glossary.json \
+    --out work/verification_report.json \
+    --human-list work/human_confirmation_list.md
+# -> verify: PASS -- 0 blocking issues, 0 flags, 0 missing paragraphs
+#    (new v1.2 checks: 0 untranslated fragments, 0 variant violations,
+#     0 equation-reference-missing, 0 marker-unbalanced — no false
+#     positives on the sample)
+python3 scripts/glossary.py check --glossary work/glossary.json \
+    --translation work/translation.json --out work/glossary_check.json
+# -> glossary check: 21 occurrences, 0 violations
+# Review pass (resources/review-checklist.md, all 16 paragraphs):
+# 1 finding (flag, fixed): the ambiguous "it" in P011 is kept as 它 with
+# an [AMBIGUOUS] marker instead of being resolved by guessing.
+# Back-translation spot-check (resources/backtranslation-checklist.md,
+# P004 + P007, the two paragraphs with the most numbers/negations):
+# 0 mismatches.
+python3 scripts/assemble_result.py --case work/case.json \
+    --paragraphs work/paragraphs.json --translation work/translation.json \
+    --glossary work/glossary.json --verification work/verification_report.json \
+    --glossary-check work/glossary_check.json --review work/review_report.json \
+    --backtranslation work/backtranslation_report.json \
+    --out work/result.json
+# -> result.json: case SAMPLE-2-local-test, status completed, 16 translated paragraphs, 0 limitations
+#    metrics: coverage_rate 1.0, verification PASS, glossary_consistency_rate 1.0,
+#    review_findings_total 1, review_findings_open 0, backtranslation_checked 2,
+#    backtranslation_token_mismatches 0
+```
+
+Negative test 2 (same commands, deliberately corrupted translation:
+rejected variant `超电势` used once in P004, `(Chen, 2020)` dropped
+from P007, `Eq. (2)` dropped from P007, a leftover English sentence
+added to P008, the `[AMBIGUOUS` marker left unclosed in P011, `0.45`
+→ `0.46` in the P009 table):
+
+```text
+verify: FAIL -- 5 blocking issues, 4 flags, 0 missing paragraphs
+P004 glossary-inconsistent overpotential; glossary-variant-used overpotential
+P007 number-missing 2020; citation-missing (Chen, 2020);
+     equation-reference-missing Eq. (2)
+P008 untranslated-fragment The curves look
+P009 number-missing 0.45; number-added 0.46
+P011 marker-unbalanced [ count 1 != ] count 0
+glossary check: 21 occurrences, 2 violations
+```
+
+The verifier catches exactly the injected errors, including all five
+new v1.2 checks: the rejected variant, the dropped author-year
+citation, the dropped inline equation reference, the leftover English
+sentence, and the unclosed marker. (The corrupt-test files live in the
+work dir, not in the submission.)
+
 ## Limits
 
 - `verify.py` checks **tokens**, not translation quality: a fluent
   mistranslation that keeps all numbers and terms will pass. Quality
   judgement stays with the human reviewer and the confirmation list.
-- Glossary extraction proposes candidates from repeated phrases; it
-  misses terms that appear once and lists singular/plural variants
+- Glossary extraction proposes candidates from repeated phrases and
+  single words (v1.2); it misses terms that appear once (add load-bearing
+  single-occurrence terms manually) and lists singular/plural variants
   separately. Manual review of the candidate list is part of the
   workflow.
+- `scripts/preflight.py` enforces the platform resource limits before a
+  run: at most 50 text files, each at most 500 KB, 2 MB total, no
+  symlinks. Current submission: 44 files, ~270 KB.
 - The negation check is word-based; a negation expressed by a different
   construction is flagged for human confirmation, not auto-failed.
 - Two-column PDFs with interleaved reading order can defeat
