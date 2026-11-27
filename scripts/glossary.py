@@ -22,6 +22,13 @@ Extraction (deterministic, stdlib only):
     with count, first paragraph ID and first page so a human can verify
     each one in context. The candidate list is a proposal, not a verdict:
     the translator accepts or rejects each row.
+  * Single-word terms (e.g. "overpotential"): proposed when they occur
+    in >= 3 paragraphs (tables count: their headers carry real terms)
+    and pass a stricter stopword list. The key term of a paper is often
+    one word, and phrases alone miss it.
+  * Hyphenated source terms ("nickel-iron catalyst") are proposed
+    space-joined ("nickel iron catalyst"); matching uses flexible
+    separators (see term_pattern), so the hyphenated form still counts.
   The translator MUST fill exactly one target-language translation per
   accepted term and record it in glossary.json; `check` then verifies
   that every occurrence of the term in the source has exactly that one
@@ -56,6 +63,27 @@ STOP = {"the", "this", "that", "these", "those", "figure", "table",
         "might", "must", "should", "been", "being", "more", "most",
         "much", "many", "each", "every", "other", "another", "same",
         "new", "one", "two", "per", "via", "et", "al"}
+# Extra stopwords for single-word candidates only: generic lab words
+# that repeat across paragraphs but are not domain terms.
+STOP_SINGLE = STOP | {"hours", "hour", "minutes", "minute", "seconds",
+                      "second", "days", "day", "time", "times", "study",
+                      "work", "paper", "data", "model", "method",
+                      "methods", "result", "samples", "test", "tested",
+                      "use", "reported", "report", "obtained", "measured",
+                      "found", "observed", "higher", "lower", "different",
+                      "significant", "well", "known", "experiments",
+                      "experiment", "analysis", "values", "value",
+                      "samples", "figure", "table", "section", "authors"}
+
+
+def term_pattern(term):
+    """Regex matching a glossary term with flexible separators: the
+    extractor joins words with spaces, but the source may hyphenate
+    them ("nickel-iron catalyst" vs candidate "nickel iron catalyst").
+    A literal space match would silently count zero occurrences and
+    leave the term unenforced."""
+    parts = [re.escape(w) for w in re.split(r"[\s\-]+", term.strip()) if w]
+    return re.compile(r"[\s\-]+".join(parts), re.I)
 
 
 def extract(paragraphs_path, out_path, min_count=2):
@@ -64,8 +92,11 @@ def extract(paragraphs_path, out_path, min_count=2):
     counts = Counter()
     first_seen = {}
     display = {}
+    single_terms = set()
     for p in doc["paragraphs"]:
-        if p["type"] not in ("paragraph", "caption"):
+        # Table headers carry real terms ("Overpotential (V)"), so tables
+        # count for extraction; headings and references do not.
+        if p["type"] not in ("paragraph", "caption", "table"):
             continue
         text = p["text"]
         page = p.get("page")
@@ -85,14 +116,25 @@ def extract(paragraphs_path, out_path, min_count=2):
                 key = " ".join(w.lower() for w in gram)
                 found.add(key)
                 display.setdefault(key, " ".join(gram))
-        for term in found:
+        # Single-word terms (e.g. "overpotential"): the key term of a
+        # paper is often one word, and phrases alone miss it. Higher bar
+        # (3 paragraphs) and a stricter stopword list keep the noise down.
+        singles = set()
+        for w in words:
+            if len(w) >= 5 and not w.isupper() and w.lower() not in STOP_SINGLE:
+                singles.add(w.lower())
+        for term in found | singles:
             counts[term] += 1
             first_seen.setdefault(term, (p["id"], page))
+        for term in singles:
+            single_terms.add(term)
     # Prune: drop a shorter phrase when longer phrases containing it
     # account for (nearly) all of its occurrences -- the longer phrase
     # is the real term (e.g. "graph neural" is covered by
     # "graph neural network" + "graph neural networks").
-    keys = [t for t, c in counts.items() if c >= min_count]
+    # Single-word terms need a higher bar (3 paragraphs) than phrases.
+    keys = [t for t, c in counts.items()
+            if c >= (max(min_count, 3) if t in single_terms else min_count)]
     pruned = []
     for t in keys:
         cover = sum(counts[u] for u in keys
@@ -120,6 +162,13 @@ def check(glossary_path, translation_path, out_path):
         translation = json.load(f)
     terms = [(t["term"], t.get("translation", "")) for t in glossary["terms"]
              if t.get("translation")]
+    # Rejected renderings: a glossary entry may list "variants" -- other
+    # translations of the same term that were considered and rejected.
+    # Using one anywhere is a violation even if the locked rendering is
+    # also used (the occurrence-count check alone cannot see that).
+    variants = [(t["term"], [v for v in t.get("variants", [])
+                             if v and v != t.get("translation", "")])
+                for t in glossary["terms"] if t.get("variants")]
     violations = []
     checked = 0
     for item in translation["paragraphs"]:
@@ -128,7 +177,7 @@ def check(glossary_path, translation_path, out_path):
         if not tgt:
             continue
         for term, trans in terms:
-            n_src = len(re.findall(re.escape(term), src, flags=re.I))
+            n_src = len(term_pattern(term).findall(src))
             if n_src == 0:
                 continue
             checked += 1
@@ -140,6 +189,16 @@ def check(glossary_path, translation_path, out_path):
                     "translation_occurrences": n_tgt,
                     "issue": "translation used fewer times than source term "
                              "occurs (possible variant translation or omission)"})
+        for term, vs in variants:
+            if not term_pattern(term).search(src):
+                continue
+            for v in vs:
+                if v in tgt:
+                    violations.append({
+                        "paragraph": item["id"], "term": term,
+                        "translation": v,
+                        "issue": "rejected variant translation used "
+                                 "(glossary lists this rendering as rejected)"})
     report = {"terms_locked": len(terms), "term_occurrences_checked": checked,
               "violations": violations,
               "consistent": len(violations) == 0}
