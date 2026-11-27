@@ -42,6 +42,7 @@ def main():
     ap.add_argument("--verification")
     ap.add_argument("--glossary-check")
     ap.add_argument("--review")
+    ap.add_argument("--backtranslation")
     ap.add_argument("--out", required=True)
     ap.add_argument("--status", default="completed",
                     choices=["completed", "partial", "failed"])
@@ -56,6 +57,7 @@ def main():
     verif = load(args.verification)
     gloss_check = load(args.glossary_check)
     review = load(args.review)
+    backtrans = load(args.backtranslation)
 
     limitations = []
     if not paras:
@@ -67,7 +69,11 @@ def main():
     if not verif:
         limitations.append("verification missing: verification_report.json not found")
     if paras:
-        flagged = [p["id"] for p in paras["paragraphs"] if p.get("flags")]
+        # Only truncation warnings count here: informational flags such as
+        # "table block: translate cell by cell" are instructions to the
+        # translator, not defects, and must not force status partial.
+        flagged = [p["id"] for p in paras["paragraphs"]
+                   if any("truncat" in f for f in p.get("flags", []))]
         if flagged:
             limitations.append(f"paragraphs flagged as possibly truncated: "
                                f"{', '.join(flagged)}")
@@ -88,6 +94,13 @@ def main():
             limitations.append(
                 f"review pass: {review_open} findings still open -- see "
                 f"review_report.json")
+    if backtrans:
+        n_mismatch = sum(len(p.get("mismatches", []))
+                         for p in backtrans.get("paragraphs", []))
+        if n_mismatch:
+            limitations.append(
+                f"back-translation spot-check: {n_mismatch} protected-token "
+                f"mismatches -- see backtranslation_report.json")
 
     # Metrics: computed only from the artifacts above, never asserted.
     metrics = {}
@@ -101,6 +114,10 @@ def main():
         metrics["non_blocking_flags"] = verif.get("summary", {}).get("non_blocking_flags")
         metrics["sentence_count_drops"] = verif.get("summary", {}).get("sentence_count_drops")
         metrics["numbers_added"] = verif.get("summary", {}).get("numbers_added")
+        metrics["untranslated_fragments"] = verif.get("summary", {}).get("untranslated_fragments")
+        metrics["variant_violations"] = verif.get("summary", {}).get("variant_violations")
+        metrics["equation_reference_missing"] = verif.get("summary", {}).get("equation_reference_missing")
+        metrics["marker_unbalanced"] = verif.get("summary", {}).get("marker_unbalanced")
     if gloss:
         metrics["glossary_terms_locked"] = len(gloss.get("terms", []))
     if gloss_check:
@@ -111,6 +128,12 @@ def main():
     if review:
         metrics["review_findings_total"] = review.get("summary", {}).get("total_findings")
         metrics["review_findings_open"] = review_open
+    if backtrans:
+        metrics["backtranslation_checked"] = len(
+            backtrans.get("paragraphs", []))
+        metrics["backtranslation_token_mismatches"] = sum(
+            len(p.get("mismatches", []))
+            for p in backtrans.get("paragraphs", []))
 
     status = args.status
     if limitations and status == "completed":
@@ -145,6 +168,7 @@ def main():
             "verification_report": "verification_report.json",
             "glossary_check": "glossary_check.json",
             "review_report": "review_report.json",
+            "backtranslation_report": "backtranslation_report.json",
             "human_confirmation_list": "human_confirmation_list.md",
         },
     }
