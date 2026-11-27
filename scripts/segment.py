@@ -46,25 +46,50 @@ TABLE_GAP = re.compile(r"\d[\d.,]*\s{3,}\S")
 REF_START = re.compile(r"^\[\d+\]\s")
 ABBR = ("et al.", "e.g.", "i.e.", "Fig.", "Eq.", "Dr.", "Prof.", "vs.",
         "No.", "pp.", "al.")
-SECTION_WORDS = ["abstract", "introduction", "methods", "method",
-                 "results", "discussion", "conclusion", "references",
-                 "acknowledg", "appendix", "background", "related work",
-                 "\u6458\u8981", "\u5f15\u8a00", "\u65b9\u6cd5", "\u7ed3\u679c",
-                 "\u8ba8\u8bba", "\u7ed3\u8bba", "\u53c2\u8003\u6587\u732e"]
 
 
 def split_sentences(text):
-    parts = re.split(r"(?<=[.!?\u3002\uff01\uff1f])\s+(?=[A-Z0-9\(\[\"'\u201c\uff08])", text)
+    """Split into sentences, EN- and ZH-aware.
+
+    Splits after a terminal mark (English . ! ? or Chinese 。！？…) even
+    when no space follows -- Chinese sentences end in 。 with no following
+    space, so requiring whitespace would leave a whole Chinese paragraph
+    as one "sentence". Fragments ending in a known abbreviation
+    (et al., Fig.) are re-joined, as are fragments cut by a file
+    extension (extract_text.py splits after the dot). Mirrors the
+    counting logic in verify.py so the two scripts agree on sentence
+    counts.
+    """
+    parts = re.split(r"(?<=[.!?\u2026\u3002\uff01\uff1f])(?![0-9])",
+                     text.strip())
     out, buf = [], ""
-    for p in parts:
-        buf = (buf + " " + p).strip() if buf else p
+    for i, p in enumerate(parts):
+        buf = (buf + p).strip() if buf else p.strip()
+        if not buf:
+            continue
+        nxt = parts[i + 1].strip() if i + 1 < len(parts) else ""
+        if nxt and re.match(r"^(?:py|md|json|txt|csv|js|ts|html|pdf|xml|"
+                            r"yml|yaml)\b", nxt):
+            continue
         if any(buf.endswith(a) for a in ABBR):
             continue
         out.append(buf)
         buf = ""
     if buf:
         out.append(buf)
-    return out
+    return [s for s in out if s.strip()]
+
+
+# A section heading is a line that STARTS with a section word (optionally
+# numbered: "2. Methods", "3.1 Results"). The old substring test matched
+# any line containing the word, so a short body sentence such as "The
+# results confirm the trend." was split out as a heading paragraph.
+SEC_HEAD = re.compile(
+    r"^(\d+(\.\d+)*\.?\s*)?(abstract|introduction|methods?|results?|"
+    r"discussion|conclusions?|references?|acknowledgements?|appendix|"
+    r"background|related work|"
+    r"\u6458\u8981|\u5f15\u8a00|\u65b9\u6cd5|\u7ed3\u679c|\u8ba8\u8bba|"
+    r"\u7ed3\u8bba|\u53c2\u8003\u6587\u732e)\b", re.I)
 
 
 def classify(text, in_references):
@@ -148,7 +173,7 @@ def main():
             flush()
             continue
         low = ln.strip().lower()
-        if any(w in low for w in SECTION_WORDS) and len(ln.strip()) <= 60:
+        if SEC_HEAD.match(ln.strip()) and len(ln.strip()) <= 60:
             flush()
             section = ln.strip()
             if "reference" in low or "\u53c2\u8003\u6587\u732e" in ln:
