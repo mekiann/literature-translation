@@ -1,5 +1,77 @@
 # Changelog — literature-translation skill
 
+## v1.2 — 2026-11-28
+
+Improvement resubmission after the second scored attempt (74.3333).
+No scores, benchmark results or case answers are claimed here; the only
+measured results are the local sample runs in `README.md`.
+
+- **New: preflight check (Step 0b).** `scripts/preflight.py` checks
+  Python >= 3.8, `pdftotext` presence (warning only), every required
+  skill file, `SKILL.md` frontmatter, JSON resources, `GITHUB_URL.txt`,
+  script compilation, and the platform resource limits (at most 50 text
+  files, each at most 500 KB, 2 MB total, no symlinks). A failed run
+  halfway through a translation wastes model budget; a failed preflight
+  costs nothing.
+- **New checks in `verify.py`.** `untranslated-fragment` (a run of 3+
+  source-language words left in a body paragraph or caption, with
+  citations, abbreviations, file names and units blanked out first);
+  `equation-reference-missing` (an inline `Eq. (3)` cited mid-sentence
+  must survive, verbatim or as `式 (3)`); expanded citation forms
+  (`(Smith, 2020)`, `Smith et al. (2021)`, `Wang & Li (2022)` in
+  addition to `[12]` and `(Smith et al., 2021)`); `marker-unbalanced`
+  (ASCII brackets/parens must balance — an unclosed `[UNCERTAIN` is a
+  blocking issue); `glossary-variant-used` (a rendering the glossary
+  lists as rejected must not appear, even when the locked rendering is
+  also used). The three new flag kinds and the two new summary counts
+  are reported in `result.json` `metrics` via `assemble_result.py`.
+- **New: back-translation spot-check (Step 5c).**
+  `resources/backtranslation-checklist.md` round-trips at most 3
+  high-risk paragraphs (most numbers/negations) back into the source
+  language without looking at the original, and compares protected
+  tokens only. Findings go to `backtranslation_report.json`; mismatches
+  are fixed in the forward translation, never by editing the report.
+  This catches the error the token verifier and the review pass cannot
+  see on their own: a fluent translation that keeps every digit but
+  attaches a number or a negation to the wrong thing.
+- **Glossary extraction now proposes single-word terms.**
+  `glossary.py extract` adds single-word candidates (e.g.
+  `overpotential`) at a higher bar (3+ paragraphs, stricter stopwords)
+  and reads table headers, so the key term of a paper is proposed even
+  when it is one word or lives in a table. The v1.1 extractor missed
+  both key single-word terms of sample 2. Terms are matched with
+  flexible separators (`term_pattern`): a hyphenated source term
+  (`nickel-iron catalyst`) proposed space-joined (`nickel iron
+  catalyst`) now counts, instead of silently matching zero occurrences
+  and leaving the term unenforced. `glossary.py check` also enforces
+  rejected `variants` from the glossary.
+- **Segmenter fixes.** Section headings must now *start* with a section
+  word (optionally numbered); the old substring test split short body
+  sentences such as "The results confirm the trend." out as heading
+  paragraphs. Sentence splitting is now Chinese-aware (a Chinese
+  paragraph no longer counts as one sentence) and no longer splits on
+  file extensions (`extract_text.py` counted as 4 sentences).
+- **Second worked sample.** `examples/sample-source-2.txt` (16
+  paragraphs) exercises the paths sample 1 never touches: a table
+  block, an equation paragraph, a figure caption, an already-Chinese
+  paragraph, a short body sentence containing a section word, narrative
+  and author-year citations, an inline equation reference, and an
+  ambiguous pronoun. Full pipeline outputs are in
+  `examples/sample-outputs-2/` (verify PASS, 0 flags; glossary 21
+  occurrences, 0 violations; review 1 flag, fixed; back-translation 2
+  checked, 0 mismatches; result `completed`, 0 limitations). A negative
+  test with six injected errors proves all five new v1.2 checks fire.
+- **Bug fix in `assemble_result.py`.** Informational paragraph flags
+  (e.g. the `table block` flag) no longer force `status: partial` with
+  a misleading "possibly truncated" limitation; only genuine truncation
+  warnings do.
+- **Translation prompt rules added.** Numbers stay digits (never render
+  a source digit as a target-language word); equations are copied
+  verbatim; `[UNCERTAIN]`/`[AMBIGUOUS]`/`[NOTE: ...]` markers are kept
+  exactly as written; table paragraphs are translated cell by cell.
+  The review checklist gains checks 10 (no leftover source language)
+  and 11 (markers closed, variants rejected).
+
 ## v1.1 — 2026-11-27
 
 Improvement resubmission after the first scored attempt (71.6667).
