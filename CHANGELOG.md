@@ -65,6 +65,11 @@ measured results are the local sample runs in `README.md`.
   (e.g. the `table block` flag) no longer force `status: partial` with
   a misleading "possibly truncated" limitation; only genuine truncation
   warnings do.
+- **Bug fix in `preflight.py`.** The script check used
+  `py_compile.compile`, which writes `__pycache__/*.pyc` bytecode into
+  the submission — stray non-text files that break the platform's
+  "text files only" rule. It now uses `compile()` on the source text,
+  which writes nothing.
 - **Translation prompt rules added.** Numbers stay digits (never render
   a source digit as a target-language word); equations are copied
   verbatim; `[UNCERTAIN]`/`[AMBIGUOUS]`/`[NOTE: ...]` markers are kept
