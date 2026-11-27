@@ -100,6 +100,18 @@ each batch immediately, same crash-safety rule as translation):
    `[AMBIGUOUS]`, is the mark still accurate after review — and is there
    any sentence that *should* be marked but is not? An unmarked guess is
    worse than a marked gap.
+10. **No leftover source language.** Is any source-language phrase left
+    untranslated (other than protected tokens: citations, abbreviations,
+    symbols, file names)? Cross-check the `untranslated-fragment` flags
+    from `verify.py`. A whole sentence left in the source language is
+    blocking; a single kept term is a flag with the reason recorded.
+11. **Markers closed, variants rejected.** Is every `[UNCERTAIN]` /
+    `[AMBIGUOUS]` / `[NOTE: ...]` marker closed with `]`, and are the
+    brackets and parentheses balanced? Did any paragraph use a glossary
+    `variants` rendering (a translation the glossary explicitly
+    rejected) instead of — or in addition to — the locked one?
+    Cross-check the `marker-unbalanced` and `glossary-variant-used`
+    flags from `verify.py`. An unclosed marker is blocking.
 
 ## After the review pass
 
