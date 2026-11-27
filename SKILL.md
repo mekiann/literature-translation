@@ -5,10 +5,15 @@ description: Translate a scientific paper into a bilingual, paragraph-aligned do
 
 # Literature Translation — glossary-driven, paragraph-aligned, verifiable
 
-**Version 1.1** (2026-11-27). Changes: second-pass review (Step 5b),
-sentence-count / numbers-added / much-shorter checks in `verify.py`,
-table-block detection in `segment.py`, computed `metrics` in
-`result.json`, resume rule for translation. See `CHANGELOG.md`.
+**Version 1.2** (2026-11-28). Changes: preflight check (Step 0b);
+new verifier checks in `verify.py` (untranslated fragments, inline
+equation references, expanded citation forms, marker balance, rejected
+glossary variants); single-word glossary terms and table-header terms
+in `glossary.py extract`; flexible hyphen/space term matching;
+back-translation spot-check (Step 5c); section-heading and sentence
+splitting fixes in `segment.py`; second worked sample
+(`examples/sample-source-2.txt`) exercising tables, equations, captions
+and already-target-language paragraphs. See `CHANGELOG.md`.
 
 ## When to use this skill
 
@@ -35,6 +40,7 @@ In `/app/output/` (work in `/app/work/`):
 | `verification_report.json` | Output of `scripts/verify.py`: coverage, per-paragraph issues and flags, verdict PASS/FAIL. |
 | `glossary_check.json` | Output of `scripts/glossary.py check`: term occurrences checked vs violations. |
 | `review_report.json` | Output of the Step 5b review pass: per-paragraph findings (blocking / flag, fixed / open). |
+| `backtranslation_report.json` | Output of the Step 5c spot-check: back-translations and protected-token mismatches (at most 3 paragraphs). |
 | `human_confirmation_list.md` | Every flagged item with its paragraph ID, for a human to confirm. |
 | `result.json` | Structured result with `case_id`, `status`, `sources`, `uncertainty`, `limitations`, `metrics`. Built by `scripts/assemble_result.py`. |
 
@@ -53,6 +59,21 @@ In `/app/output/` (work in `/app/work/`):
 4. Create `/app/work/` and `/app/output/` immediately, and save a
    `case-notes.md` there with the case_id, source file, scope and target
    language before doing anything else (save partial deliverables early).
+
+### Step 0b — Preflight (do this before touching the case)
+
+```bash
+python3 scripts/preflight.py [--root <submission-dir>]
+```
+
+Checks Python >= 3.8, `pdftotext` presence (warning only), that every
+required skill file exists and is valid UTF-8, that `SKILL.md` has its
+frontmatter, that the JSON resources parse, that `GITHUB_URL.txt`
+holds an https URL, that every script compiles, and that the submission
+stays inside the platform resource limits (at most 50 text files, each
+at most 500 KB, 2 MB total, no symlinks). Exit 0 = go; exit 1 = fix the
+listed errors first. A failed run halfway through a translation wastes
+model budget; a failed preflight costs nothing.
 
 ### Step 1 — Extract text
 
@@ -105,11 +126,17 @@ python3 scripts/glossary.py extract --paragraphs /app/work/paragraphs.json \
 1. Review the candidate CSV in context (each row gives first paragraph
    and page). Accept real domain terms, reject generic phrases.
    Singular/plural variants of one term are listed separately — merge
-   them into one locked entry when you accept them.
+   them into one locked entry when you accept them. The extractor also
+   proposes single-word terms (e.g. `overpotential`) when they occur in
+   3+ paragraphs, and it reads table headers, so the key term of a paper
+   is proposed even when it is one word or lives in a table.
 2. Write `/app/work/glossary.json` from
    `resources/glossary-template.json`: exactly **one** translation per
    term. A term with two competing translations is a defect, not a
-   choice — pick one, record why in `notes` if it matters.
+   choice — pick one, record why in `notes` if it matters, and list the
+   rejected renderings in `variants`: `verify.py` and `glossary.py
+   check` flag any variant that shows up in the translation, so a
+   rejected rendering cannot sneak back into one paragraph.
 3. Terms that appear only once but are load-bearing (a key method name,
    a named model, a gene/protein symbol) may be added manually with
    `first_seen` set to their paragraph.
@@ -190,15 +217,25 @@ is flagged — invented numbers are never acceptable), **sentence-count**
 (the translation must not contain fewer sentences than the source; a
 drop flags a possible summary instead of a translation),
 **much-shorter** (a body paragraph under 25% of its source length is
-flagged), **units** (number-attached units preserved), **formulas/equation
-numbers**, **figure/table numbers**, **citations**, **negation**
-(source negation words must have a target-language counterpart from
-`resources/negation-map.json`), and **glossary consistency**. It exits
-0 on PASS, 1 on blocking issues, 2 on flags only. The sentence-count,
-numbers-added and much-shorter checks are flags, not blocking issues:
-Chinese legitimately merges short clauses and renders some numbers
-differently, so each flag must be confirmed or fixed in the review pass
-(Step 5b), not auto-failed and not ignored.
+flagged), **units** (number-attached units preserved),
+**formulas/equation numbers**, **equation references** (an inline
+`Eq. (3)` cited mid-sentence must survive, verbatim or as `式 (3)`),
+**figure/table numbers**, **citations** (bracket, author-year and
+narrative forms: `[12]`, `(Smith, 2020)`, `Smith et al. (2021)`),
+**negation** (source negation words must have a target-language
+counterpart from `resources/negation-map.json`), **glossary
+consistency**, **glossary variants** (a rendering the glossary lists as
+rejected must not appear), **marker balance** (ASCII brackets/parens
+must balance; an unclosed `[UNCERTAIN` is a blocking issue), and
+**untranslated fragments** (a run of 3+ source-language words left in a
+body paragraph or caption, with citations, abbreviations, file names
+and units blanked out first). It exits 0 on PASS, 1 on blocking issues,
+2 on flags only. The sentence-count, numbers-added, much-shorter,
+untranslated-fragment and glossary-variant checks are flags, not
+blocking issues: Chinese legitimately merges short clauses and renders
+some numbers differently, and a kept proper name can be legitimate, so
+each flag must be confirmed or fixed in the review pass (Step 5b), not
+auto-failed and not ignored.
 
 - Fix every blocking issue (missing paragraph, lost number, changed
   figure/table/citation) in the translation and re-run the verifier.
@@ -233,6 +270,25 @@ rule as translation). Every `sentence-count-drop`, `number-added` and
    `result.json` limitations — never delete a finding to get a clean
    report.
 
+### Step 5c — Back-translation spot-check (mandatory, not optional)
+
+`verify.py` and the review pass both read the translation with the
+source beside it. The spot-check reads the translation alone: pick at
+most **3 paragraphs** with the most protected tokens (numbers, units,
+formulas, citations) and the most negations/qualifiers, translate each
+one back into the source language **without looking at the original**,
+and compare protected tokens — numbers and units, figure/table and
+equation numbers, citation markers, negation scope, and whether each
+locked glossary term comes back as the same source term. Follow
+`resources/backtranslation-checklist.md` and write findings to
+`/app/work/backtranslation_report.json` as you go. A mismatch is never
+fixed by editing the report: fix the forward translation (or the
+glossary term, if that is the problem, and re-translate every paragraph
+that uses it), then re-run `verify.py` and `glossary.py check`. This
+catches the error the other two passes cannot see: a fluent translation
+that keeps every digit but attaches a number or a negation to the wrong
+thing.
+
 ### Step 6 — Build the bilingual document and the result
 
 1. Write `/app/output/translation.md`: for each paragraph in order, a
@@ -242,8 +298,8 @@ rule as translation). Every `sentence-count-drop`, `number-added` and
    part of the document, not decoration.
 2. Copy `translation.json`, `glossary.json`,
    `verification_report.json`, `glossary_check.json`,
-   `review_report.json`, `human_confirmation_list.md` to
-   `/app/output/`.
+   `review_report.json`, `backtranslation_report.json`,
+   `human_confirmation_list.md` to `/app/output/`.
 3. Assemble the structured result (never hand-write it):
 
 ```bash
@@ -254,25 +310,30 @@ python3 scripts/assemble_result.py --case /input/case.json \
     --verification /app/work/verification_report.json \
     --glossary-check /app/work/glossary_check.json \
     --review /app/work/review_report.json \
+    --backtranslation /app/work/backtranslation_report.json \
     --out /app/output/result.json [--status completed|partial]
 ```
 
 `assemble_result.py` copies counts and verdicts from the artifacts and
 forces `status: partial` (or `failed` if there is no translation at
 all) whenever an artifact is missing or verification did not PASS.
-`result.json` fields: `case_id`, `status`, `task`,
-`source_lang`, `target_lang`, `translation`, `glossary`, `evidence`
-(source stats + verification summary + source files), `uncertainty`
-(one entry per flagged paragraph), `metrics` (coverage rate,
-verification verdict and flag counts, glossary consistency rate,
-review findings — all computed from the artifacts, never asserted),
-`limitations`, `outputs`.
+Informational paragraph flags (e.g. the `table block` flag) do not force
+`partial` — only genuine truncation warnings do. `result.json` fields:
+`case_id`, `status`, `task`, `source_lang`, `target_lang`, `translation`,
+`glossary`, `evidence` (source stats + verification summary + source
+files), `uncertainty` (one entry per flagged paragraph), `metrics`
+(coverage rate, verification verdict and flag counts including
+untranslated fragments, variant violations, equation-reference and
+marker issues, glossary consistency rate, review findings,
+back-translation checked/mismatch counts — all computed from the
+artifacts, never asserted), `limitations`, `outputs`.
 
 ## Dependencies and fallbacks
 
 | Need | Preferred | Fallback if absent |
 |---|---|---|
 | Text extraction | `pdftotext -layout` (poppler; platform resource `pdf-text-tool`) | Raw-byte recovery inside `extract_text.py` (lossy, flagged); then OCR (`ocr-tool`) or honest `partial` |
+| Preflight | `scripts/preflight.py` (stdlib only) | None — fix the listed errors before starting; a failed preflight costs no model budget |
 | Runtime | Python 3 stdlib only (all scripts) | Node 24 is present on the dev VM but no script needs it |
 | Translation | The harness model, following `resources/translation-prompt.md` | None — if the model cannot translate a paragraph, mark `[UNCERTAIN]` and continue; never leave the ID out |
 | Negation map | `resources/negation-map.json` (EN→ZH) | Verify warns and skips the negation check; the other checks still run |
@@ -297,11 +358,17 @@ degrades with an honest status instead of failing silently.
 - The sentence-count check is a heuristic: Chinese legitimately merges
   short English clauses, and a long English sentence can become two
   Chinese sentences. A `sentence-count-drop` flag is a prompt to look,
-  not a verdict.
-- Glossary extraction proposes candidates from repeated phrases; it
-  will miss a term that appears once, and it lists singular/plural
-  variants separately. Manual review of the candidate list is part of
-  the workflow, not an optional extra.
+  not a verdict. File names (`extract_text.py`) no longer inflate the
+  count: the sentence splitter treats a fragment cut by a file
+  extension as a continuation, not a sentence end.
+- Glossary extraction proposes candidates from repeated phrases and
+  single words; it will miss a term that appears once (add load-bearing
+  single-occurrence terms manually, as Step 3 allows) and it lists
+  singular/plural variants separately. Manual review of the candidate
+  list is part of the workflow, not an optional extra. A hyphenated
+  source term is proposed space-joined and matched with flexible
+  separators, so `nickel-iron catalyst` and `nickel iron catalyst`
+  count as the same term.
 - The negation check is word-based: a negation expressed by a different
   construction (e.g. Chinese word order or a positive paraphrase) is
   flagged for human confirmation, not auto-failed.
@@ -325,8 +392,11 @@ degrades with an honest status instead of failing silently.
 4. `review_report.json` exists, covers every paragraph ID (empty
    `findings` where there was nothing to report), and has zero `open`
    `blocking` findings — or the open ones are explained in `limitations`.
-5. `result.json` has the correct `case_id`, an honest `status`, a
+5. `backtranslation_report.json` exists, covers at most 3 paragraphs
+   chosen for their token/negation density, and has zero mismatches —
+   or the mismatches are fixed or explained in `limitations`.
+6. `result.json` has the correct `case_id`, an honest `status`, a
    `metrics` block computed from the artifacts, and a non-empty
    `limitations` list whenever anything is uncertain.
-6. No file in the output claims a score, a benchmark result, or a fact
+7. No file in the output claims a score, a benchmark result, or a fact
    that was not produced by running the scripts on the actual input.
