@@ -1,0 +1,251 @@
+{
+  "source_file": "/home/hatch/workspace/bohrium/lt-work-2/source.txt",
+  "paragraphs": [
+    {
+      "id": "P001",
+      "page": 1,
+      "pages": [
+        1
+      ],
+      "section": "unknown",
+      "type": "paragraph",
+      "text": "SAMPLE INPUT 2 -- created by the skill author for local testing only. This is NOT an official case, NOT a real paper, and NOT a test answer. It exists only to exercise the table, equation, caption and already-in-target-language paths of extract_text.py / segment.py / glossary.py / verify.py end to end.",
+      "sentences": [
+        "SAMPLE INPUT 2 -- created by the skill author for local testing only.",
+        "This is NOT an official case, NOT a real paper, and NOT a test answer.",
+        "It exists only to exercise the table, equation, caption and already-in-target-language paths of extract_text.py / segment.py / glossary.py / verify.py end to end."
+      ],
+      "flags": []
+    },
+    {
+      "id": "P002",
+      "page": 1,
+      "pages": [
+        1
+      ],
+      "section": "unknown",
+      "type": "heading",
+      "text": "An Oxygen Evolution Reaction Catalyst with Low Overpotential",
+      "sentences": [
+        "An Oxygen Evolution Reaction Catalyst with Low Overpotential"
+      ],
+      "flags": []
+    },
+    {
+      "id": "P003",
+      "page": 1,
+      "pages": [
+        1
+      ],
+      "section": "Abstract",
+      "type": "heading",
+      "text": "Abstract",
+      "sentences": [
+        "Abstract"
+      ],
+      "flags": []
+    },
+    {
+      "id": "P004",
+      "page": 1,
+      "pages": [
+        1
+      ],
+      "section": "Abstract",
+      "type": "paragraph",
+      "text": "The oxygen evolution reaction limits the efficiency of water splitting. We report a nickel-iron catalyst whose overpotential at 10 mA cm-2 is 0.32 V, which is 40% lower than the overpotential of the commercial catalyst reported by Wang & Li (2022). The Tafel slope is 48 mV dec-1, and the catalyst retains 95% of its activity after 100 hours.",
+      "sentences": [
+        "The oxygen evolution reaction limits the efficiency of water splitting.",
+        "We report a nickel-iron catalyst whose overpotential at 10 mA cm-2 is 0.32 V, which is 40% lower than the overpotential of the commercial catalyst reported by Wang & Li (2022).",
+        "The Tafel slope is 48 mV dec-1, and the catalyst retains 95% of its activity after 100 hours."
+      ],
+      "flags": []
+    },
+    {
+      "id": "P005",
+      "page": 1,
+      "pages": [
+        1
+      ],
+      "section": "Abstract",
+      "type": "paragraph",
+      "text": "The results confirm the trend.",
+      "sentences": [
+        "The results confirm the trend."
+      ],
+      "flags": []
+    },
+    {
+      "id": "P006",
+      "page": 1,
+      "pages": [
+        1
+      ],
+      "section": "1. Introduction",
+      "type": "heading",
+      "text": "1. Introduction",
+      "sentences": [
+        "1. Introduction"
+      ],
+      "flags": []
+    },
+    {
+      "id": "P007",
+      "page": 1,
+      "pages": [
+        1
+      ],
+      "section": "1. Introduction",
+      "type": "paragraph",
+      "text": "Water splitting needs a better oxygen evolution reaction catalyst, but most catalysts degrade quickly. As shown in Eq. (2), the overpotential depends on the Tafel slope, and a lower Tafel slope means faster kinetics (Chen, 2020). Without a stable catalyst, the device cannot run for more than 24 hours, and it fails when the current exceeds 50 mA cm-2.",
+      "sentences": [
+        "Water splitting needs a better oxygen evolution reaction catalyst, but most catalysts degrade quickly.",
+        "As shown in Eq. (2), the overpotential depends on the Tafel slope, and a lower Tafel slope means faster kinetics (Chen, 2020).",
+        "Without a stable catalyst, the device cannot run for more than 24 hours, and it fails when the current exceeds 50 mA cm-2."
+      ],
+      "flags": []
+    },
+    {
+      "id": "P008",
+      "page": 1,
+      "pages": [
+        1
+      ],
+      "section": "1. Introduction",
+      "type": "caption",
+      "text": "Figure 1. Polarization curves for the catalysts in Table 1 show that the nickel-iron catalyst reaches 10 mA cm-2 at the lowest potential. The curves were recorded at 25 °C in 1 M KOH.",
+      "sentences": [
+        "Figure 1.",
+        "Polarization curves for the catalysts in Table 1 show that the nickel-iron catalyst reaches 10 mA cm-2 at the lowest potential. The curves were recorded at 25 °C in 1 M KOH."
+      ],
+      "flags": []
+    },
+    {
+      "id": "P009",
+      "page": 1,
+      "pages": [
+        1
+      ],
+      "section": "1. Introduction",
+      "type": "table",
+      "text": "Catalyst          Overpotential (V)    Tafel slope (mV dec-1) NiFe/C            0.32                 48 Pt/C              0.45                 71 IrO2              0.38                 62",
+      "sentences": [
+        "Catalyst          Overpotential (V)    Tafel slope (mV dec-1) NiFe/C            0.32                 48 Pt/C              0.45                 71 IrO2              0.38                 62"
+      ],
+      "flags": [
+        "table block: translate cell by cell, keep the column order and every number; do not turn the table into prose"
+      ]
+    },
+    {
+      "id": "P010",
+      "page": 2,
+      "pages": [
+        2
+      ],
+      "section": "2. Methods",
+      "type": "heading",
+      "text": "2. Methods",
+      "sentences": [
+        "2. Methods"
+      ],
+      "flags": []
+    },
+    {
+      "id": "P011",
+      "page": 2,
+      "pages": [
+        2
+      ],
+      "section": "2. Methods",
+      "type": "paragraph",
+      "text": "The catalyst was prepared by a hydrothermal method at 180 °C for 12 hours. The loading was 0.5 mg cm-2 on carbon paper. The catalyst was tested against a reference electrode, and it showed drift after 100 cycles.",
+      "sentences": [
+        "The catalyst was prepared by a hydrothermal method at 180 °C for 12 hours.",
+        "The loading was 0.5 mg cm-2 on carbon paper.",
+        "The catalyst was tested against a reference electrode, and it showed drift after 100 cycles."
+      ],
+      "flags": []
+    },
+    {
+      "id": "P012",
+      "page": 2,
+      "pages": [
+        2
+      ],
+      "section": "2. Methods",
+      "type": "equation",
+      "text": "E = E0 + 0.059 log(j/j0)    (2)",
+      "sentences": [
+        "E = E0 + 0.059 log(j/j0)    (2)"
+      ],
+      "flags": []
+    },
+    {
+      "id": "P013",
+      "page": 2,
+      "pages": [
+        2
+      ],
+      "section": "2. Methods",
+      "type": "paragraph",
+      "text": "本工作得到了国家自然科学基金的支持。实验数据已存入公共数据库。",
+      "sentences": [
+        "本工作得到了国家自然科学基金的支持。",
+        "实验数据已存入公共数据库。"
+      ],
+      "flags": []
+    },
+    {
+      "id": "P014",
+      "page": 2,
+      "pages": [
+        2
+      ],
+      "section": "References",
+      "type": "heading",
+      "text": "References",
+      "sentences": [
+        "References"
+      ],
+      "flags": []
+    },
+    {
+      "id": "P015",
+      "page": 2,
+      "pages": [
+        2
+      ],
+      "section": "References",
+      "type": "reference",
+      "text": "[13] Wang & Li, Nature Catalysis, 2022.",
+      "sentences": [
+        "[13] Wang & Li, Nature Catalysis, 2022."
+      ],
+      "flags": []
+    },
+    {
+      "id": "P016",
+      "page": 2,
+      "pages": [
+        2
+      ],
+      "section": "References",
+      "type": "reference",
+      "text": "[14] Chen, Journal of Electrochemistry, 2020.",
+      "sentences": [
+        "[14] Chen, Journal of Electrochemistry, 2020."
+      ],
+      "flags": []
+    }
+  ],
+  "stats": {
+    "total": 16,
+    "paragraph": 6,
+    "heading": 5,
+    "caption": 1,
+    "table": 1,
+    "equation": 1,
+    "reference": 2,
+    "flagged": 1
+  }
+}
