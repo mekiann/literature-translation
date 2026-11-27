@@ -26,7 +26,6 @@ Exit 0 = all checks pass (warnings allowed); 1 = any check failed.
 import argparse
 import json
 import os
-import py_compile
 import shutil
 import sys
 
@@ -71,9 +70,13 @@ def main():
         except UnicodeDecodeError:
             errors.append(f"not valid UTF-8 text: {rel}")
         if rel.endswith(".py"):
+            # compile() only: py_compile.compile would write a
+            # __pycache__/*.pyc into the submission, and a stray bytecode
+            # file would break the "text files only" platform rule.
             try:
-                py_compile.compile(p, doraise=True)
-            except py_compile.PyCompileError as e:
+                with open(p, encoding="utf-8") as f:
+                    compile(f.read(), p, "exec")
+            except SyntaxError as e:
                 errors.append(f"script does not compile: {rel}: {e}")
     skill = os.path.join(root, "SKILL.md")
     if os.path.exists(skill):
