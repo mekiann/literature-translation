@@ -43,6 +43,21 @@ to a paragraph is recorded as "skipped", never as a pass):
  11. much-shorter  -- a body paragraph whose translation is under 25% of
                       the source length (and source > 120 chars) is
                       flagged as possibly summarised.
+ 12. untranslated-fragment -- a run of 3+ source-language words left in
+                      a translation (protected tokens blanked first:
+                      citations, abbreviations, file names, units such
+                      as mg/mL). A FLAG: a kept proper name can be legit.
+ 13. equation-reference -- an inline "Eq. (3)" / "Equation (3)" reference
+                      in the source must survive in the translation
+                      (verbatim, or as "式 (3)"); disappearing is a
+                      blocking issue, like a dropped figure number.
+ 14. marker-unbalanced -- ASCII brackets/parens must balance; an
+                      unclosed [UNCERTAIN marker or citation bracket is
+                      a blocking issue.
+ 15. glossary-variant -- a glossary entry may list rejected renderings
+                      ("variants"); if one appears in the translation it
+                      is flagged even when the locked rendering is also
+                      present (the count check alone cannot see it).
 
 Output: verification_report.json with per-paragraph results, a summary
 count, and a human_confirmation_list.md with every flagged item and the
@@ -66,13 +81,20 @@ def count_sentences(text):
     the next character is not a digit (so 0.12 does not split), then
     re-joins fragments that end in a known abbreviation (et al., Fig.).
     Chinese sentences end in 。 with no following space, so the split
-    must not require whitespace after the mark.
+    must not require whitespace after the mark. A fragment ending in a
+    file extension (extract_text.py) is not a sentence end: the split
+    falls after the dot and the extension starts the next fragment, so
+    peek at the next fragment before closing the sentence.
     """
     parts = re.split(r"(?<=[.!?\u2026\u3002\uff01\uff1f])(?![0-9])", text.strip())
     out, buf = [], ""
-    for p in parts:
+    for i, p in enumerate(parts):
         buf = (buf + p).strip() if buf else p.strip()
         if not buf:
+            continue
+        nxt = parts[i + 1].strip() if i + 1 < len(parts) else ""
+        if nxt and re.match(r"^(?:py|md|json|txt|csv|js|ts|html|pdf|xml|"
+                            r"yml|yaml)\b", nxt):
             continue
         if any(buf.endswith(a) for a in SENT_ABBR):
             continue
@@ -92,7 +114,37 @@ UNITS = ["nm", "µm", "μm", "mm", "cm", "mL", "µL", "μL", "mg", "g", "kg",
 FIGTAB = re.compile(r"\b(?:Fig\.|Figure|Table|Scheme)\s*(\d+[A-Za-z]?)", re.I)
 CITE_BRACKET = re.compile(r"\[\d+(?:[,\-–]\s*\d+)*\]")
 CITE_AUTHOR = re.compile(r"\([A-Z][A-Za-z\-]+ et al\., \d{4}\)")
+# Author-year citations in their other real forms: parenthetical with two
+# authors or a bare author, and narrative citations ("Smith et al. (2021)",
+# "Wang & Li (2022)"). Each form must survive translation verbatim.
+CITE_AUTHOR_YEAR = re.compile(r"\([A-Z][A-Za-z\-]+(?: & [A-Z][A-Za-z\-]+)?, \d{4}\)")
+CITE_NARRATIVE = re.compile(r"[A-Z][A-Za-z\-]+ et al\. \(\d{4}\)")
+CITE_NARRATIVE_AMP = re.compile(r"[A-Z][A-Za-z\-]+ & [A-Z][A-Za-z\-]+ \(\d{4}\)")
+# Inline equation references anywhere in the text, not just a trailing
+# equation number: "Eq. (3)", "Eqs. (3)-(5)", "Equation (3)".
+EQREF = re.compile(r"\b(?:Eqs?\.|Equation)\s*\(\d+[a-z]?\)", re.I)
 EQNUM = re.compile(r"\(\d+[a-z]?\)\s*$")
+# Markers the translator is allowed (and required) to keep verbatim.
+MARKER_OPEN = re.compile(r"\[(?:UNCERTAIN|AMBIGUOUS|NOTE)\b")
+# Spans that legitimately stay in the source language inside a translation
+# and must not count as untranslated text: citations, figure/table/equation
+# references, abbreviations and symbols, file names, versions, units with
+# slashes (mg/mL, Pt/C), and bracketed markers / citation numbers.
+PROTECTED_SPANS = [
+    CITE_BRACKET,
+    CITE_AUTHOR, CITE_AUTHOR_YEAR, CITE_NARRATIVE, CITE_NARRATIVE_AMP,
+    re.compile(r"\b(?:Eqs?\.|Equation|Fig\.|Figure|Table|Scheme)\s*\(?\d+[A-Za-z]?\)?"),
+    re.compile(r"\b[A-Z][A-Z0-9]{1,7}\b"),
+    re.compile(r"[A-Za-z0-9_.\-+]*[_.:/][A-Za-z0-9_.\-+/]*"),
+    re.compile(r"\[[^\]]*\]"),
+]
+# Words that may legitimately appear in a target-language translation
+# (Latin terms, reference words) and never count towards an untranslated run.
+UNTRANSLATED_ALLOW = {"et", "al", "in", "vivo", "vitro", "situ", "ex",
+                      "fig", "figure", "table", "eq", "eqs", "vs", "de",
+                      "van", "der", "le", "al."}
+UNTRANSLATED_RUN = re.compile(r"(?:[A-Za-z]{2,}(?:-[A-Za-z]+)?)(?:\s+[A-Za-z]{2,}(?:-[A-Za-z]+)?){2,}")
+CJK = re.compile(r"[\u4e00-\u9fff]")
 NEG_EN = ["not", "no ", "never", "without", "cannot", "can't", "fail",
           "fails", "failed", "absence", "lack", "only", "unless",
           "neither", "nor ", "unable", "insufficient", "does not",
@@ -103,7 +155,60 @@ def norm_num(tok):
     return re.sub(r"[\s,]", "", tok).replace("–", "-").replace("—", "-")
 
 
-def check_paragraph(src, tgt, glossary_terms, neg_map, ptype="paragraph"):
+def strip_protected(text):
+    """Blank out spans that legitimately stay in the source language."""
+    out = text
+    for pat in PROTECTED_SPANS:
+        out = pat.sub(" ", out)
+    return out
+
+
+def check_untranslated(src, tgt, ptype):
+    """Flag runs of source-language words left in a translation.
+
+    Only for body paragraphs and captions: references, equations, tables
+    and headings legitimately keep source-language text. EN->ZH: three or
+    more consecutive plain ASCII words (after protected spans are blanked)
+    in a Chinese translation. ZH->EN: a run of 4+ CJK characters left in
+    an English translation. Returns a list of flags (never blocking: a
+    kept proper name or Latin term can be a legitimate choice).
+    """
+    if ptype not in ("paragraph", "caption"):
+        return []
+    if CJK.search(tgt):
+        cleaned = strip_protected(tgt)
+        for m in UNTRANSLATED_RUN.finditer(cleaned):
+            words = [w for w in re.split(r"[\s\-]+", m.group(0))
+                     if w.lower() not in UNTRANSLATED_ALLOW]
+            if len(words) >= 3:
+                return [{"kind": "untranslated-fragment",
+                         "token": m.group(0).strip()}]
+        return []
+    if CJK.search(src):
+        runs = re.findall(r"[\u4e00-\u9fff]{4,}", tgt)
+        if runs:
+            return [{"kind": "untranslated-fragment", "token": runs[0]}]
+    return []
+
+
+def check_marker_balance(tgt):
+    """ASCII brackets/parens must balance: an unclosed [UNCERTAIN or
+    citation bracket corrupts the audit trail. Full-width Chinese
+    brackets are not counted."""
+    issues = []
+    if tgt.count("[") != tgt.count("]"):
+        issues.append({"kind": "marker-unbalanced",
+                       "token": f"[ count {tgt.count('[')} != ] count "
+                                f"{tgt.count(']')}"})
+    if tgt.count("(") != tgt.count(")"):
+        issues.append({"kind": "marker-unbalanced",
+                       "token": f"( count {tgt.count('(')} != ) count "
+                                f"{tgt.count(')')}"})
+    return issues
+
+
+def check_paragraph(src, tgt, glossary_terms, neg_map, ptype="paragraph",
+                    glossary_variants=None):
     issues, flags = [], []
     src_nums = [norm_num(t) for t in NUMBER.findall(src)]
     tgt_nums = [norm_num(t) for t in NUMBER.findall(tgt)]
@@ -126,20 +231,51 @@ def check_paragraph(src, tgt, glossary_terms, neg_map, ptype="paragraph"):
         if m.group(0) not in tgt and m.group(1) not in tgt:
             issues.append({"kind": "figure-table-mismatch",
                            "token": m.group(0)})
-    for pat, name in ((CITE_BRACKET, "citation"), (CITE_AUTHOR, "citation")):
+    for pat, name in ((CITE_BRACKET, "citation"), (CITE_AUTHOR, "citation"),
+                      (CITE_AUTHOR_YEAR, "citation"),
+                      (CITE_NARRATIVE, "citation"),
+                      (CITE_NARRATIVE_AMP, "citation")):
         for m in pat.finditer(src):
             if m.group(0) not in tgt:
                 issues.append({"kind": name + "-missing",
                                "token": m.group(0)})
+    # Inline equation references: "Eq. (3)" cited mid-sentence must
+    # survive, not just a trailing equation number. Verbatim "Eq. (3)"
+    # or the Chinese rendering "式 (3)" / "公式 (3)" both count; what
+    # must not happen is the reference disappearing entirely.
+    for m in EQREF.finditer(src):
+        num = re.search(r"\d+[a-z]?", m.group(0)).group(0)
+        ok = (m.group(0) in tgt
+              or re.search(r"式\s*\(" + re.escape(num) + r"\)", tgt)
+              or re.search(r"公式\s*\(" + re.escape(num) + r"\)", tgt))
+        if not ok:
+            issues.append({"kind": "equation-reference-missing",
+                           "token": m.group(0)})
     if EQNUM.search(src.strip()) and not EQNUM.search(tgt.strip()):
         issues.append({"kind": "equation-number-missing",
                        "token": EQNUM.search(src.strip()).group(0)})
+    # Unbalanced brackets/parens corrupt markers and citations.
+    issues.extend(check_marker_balance(tgt))
     for term, trans in glossary_terms:
-        n_src = len(re.findall(re.escape(term), src, flags=re.I))
+        # Flexible separators: "nickel-iron catalyst" in the source must
+        # match the candidate "nickel iron catalyst" (see term_pattern in
+        # glossary.py); a literal space match would count zero and leave
+        # the term silently unenforced.
+        n_src = len(re.findall(r"[\s\-]+".join(
+            re.escape(w) for w in re.split(r"[\s\-]+", term.strip()) if w),
+            src, flags=re.I))
         if n_src and tgt.count(trans) < n_src:
             flags.append({"kind": "glossary-inconsistent", "term": term,
                           "translation": trans, "source_occurrences": n_src,
                           "translation_occurrences": tgt.count(trans)})
+    # Rejected variants: a term rendered with a translation the glossary
+    # explicitly rejected is inconsistent even when the locked rendering
+    # is also present (the per-paragraph count check cannot see it).
+    for term, variants in (glossary_variants or []):
+        for v in variants:
+            if v and v in tgt:
+                flags.append({"kind": "glossary-variant-used", "term": term,
+                              "translation": v})
     for neg in NEG_EN:
         if re.search(r"\b" + re.escape(neg.strip()) + r"\b", src, re.I):
             targets = neg_map.get(neg.strip().lower(), [])
@@ -164,6 +300,9 @@ def check_paragraph(src, tgt, glossary_terms, neg_map, ptype="paragraph"):
             flags.append({"kind": "translation-much-shorter",
                           "token": f"source {len(src)} chars -> "
                                    f"translation {len(tgt)} chars"})
+    # Leftover source-language text: a sentence (or phrase) that was
+    # never translated, with protected tokens already blanked out.
+    flags.extend(check_untranslated(src, tgt, ptype))
     return issues, flags
 
 
@@ -190,11 +329,15 @@ def main():
         print("WARNING: negation map not found; negation check skipped",
               file=sys.stderr)
     glossary_terms = []
+    glossary_variants = []
     if args.glossary:
         with open(args.glossary, encoding="utf-8") as f:
             g = json.load(f)
         glossary_terms = [(t["term"], t.get("translation", ""))
                           for t in g["terms"] if t.get("translation")]
+        glossary_variants = [(t["term"], [v for v in t.get("variants", [])
+                                          if v != t.get("translation", "")])
+                             for t in g["terms"] if t.get("variants")]
 
     src_by_id = {p["id"]: p for p in src_doc["paragraphs"]}
     tr_by_id = {}
@@ -213,6 +356,7 @@ def main():
                           "duplicated_ids": sorted(set(dup_ids))}
     n_blocking = n_flags = 0
     n_sent_drop = n_num_added = n_short = 0
+    n_untrans = n_variant = n_eqref = n_marker = 0
     for pid in sorted(src_by_id):
         p = src_by_id[pid]
         if pid not in tr_by_id:
@@ -230,12 +374,17 @@ def main():
             n_blocking += 1
             continue
         issues, flags = check_paragraph(p["text"], tgt, glossary_terms,
-                                        neg_map, p.get("type", "paragraph"))
+                                        neg_map, p.get("type", "paragraph"),
+                                        glossary_variants)
         n_blocking += len(issues)
         n_flags += len(flags)
         n_sent_drop += sum(1 for f in flags if f["kind"] == "sentence-count-drop")
         n_num_added += sum(1 for f in flags if f["kind"] == "number-added")
         n_short += sum(1 for f in flags if f["kind"] == "translation-much-shorter")
+        n_untrans += sum(1 for f in flags if f["kind"] == "untranslated-fragment")
+        n_variant += sum(1 for f in flags if f["kind"] == "glossary-variant-used")
+        n_eqref += sum(1 for i in issues if i["kind"] == "equation-reference-missing")
+        n_marker += sum(1 for i in issues if i["kind"] == "marker-unbalanced")
         report["paragraphs"].append(
             {"id": pid, "page": p.get("page"), "type": p.get("type"),
              "status": "ok" if not issues else "issues",
@@ -246,6 +395,10 @@ def main():
                          "sentence_count_drops": n_sent_drop,
                          "numbers_added": n_num_added,
                          "much_shorter_paragraphs": n_short,
+                         "untranslated_fragments": n_untrans,
+                         "variant_violations": n_variant,
+                         "equation_reference_missing": n_eqref,
+                         "marker_unbalanced": n_marker,
                          "verdict": ("PASS" if n_blocking == 0 and not missing
                                      else "FAIL")}
     with open(args.out, "w", encoding="utf-8") as f:
