@@ -33,11 +33,12 @@ REQUIRED = [
     "SKILL.md", "README.md", "CHANGELOG.md", "GITHUB_URL.txt",
     "resources/translation-prompt.md",
     "resources/review-checklist.md",
+    "resources/backtranslation-checklist.md",
     "resources/glossary-template.json",
     "resources/negation-map.json",
     "scripts/extract_text.py", "scripts/segment.py",
     "scripts/glossary.py", "scripts/verify.py",
-    "scripts/assemble_result.py",
+    "scripts/assemble_result.py", "scripts/runlog.py",
 ]
 MAX_FILES = 50
 MAX_FILE_BYTES = 500 * 1024

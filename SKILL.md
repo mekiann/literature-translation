@@ -5,15 +5,14 @@ description: Translate a scientific paper into a bilingual, paragraph-aligned do
 
 # Literature Translation — glossary-driven, paragraph-aligned, verifiable
 
-**Version 1.2** (2026-11-28). Changes: preflight check (Step 0b);
-new verifier checks in `verify.py` (untranslated fragments, inline
-equation references, expanded citation forms, marker balance, rejected
-glossary variants); single-word glossary terms and table-header terms
-in `glossary.py extract`; flexible hyphen/space term matching;
-back-translation spot-check (Step 5c); section-heading and sentence
-splitting fixes in `segment.py`; second worked sample
-(`examples/sample-source-2.txt`) exercising tables, equations, captions
-and already-target-language paragraphs. See `CHANGELOG.md`.
+**Version 1.3** (2026-11-29). Changes: number–unit pairing check in
+`verify.py` (a swapped unit keeps every digit and every unit, so no
+earlier check saw it); figure/table numbers must survive with their
+label (the old check accepted any stray digit); reference-list
+paragraphs are codified as copied verbatim, with a verifier flag when
+one is translated; `scripts/runlog.py` records model calls, verify
+iterations and elapsed time per run, and `assemble_result.py` reports
+them as computed efficiency metrics. See `CHANGELOG.md`.
 
 ## When to use this skill
 
@@ -41,6 +40,7 @@ In `/app/output/` (work in `/app/work/`):
 | `glossary_check.json` | Output of `scripts/glossary.py check`: term occurrences checked vs violations. |
 | `review_report.json` | Output of the Step 5b review pass: per-paragraph findings (blocking / flag, fixed / open). |
 | `backtranslation_report.json` | Output of the Step 5c spot-check: back-translations and protected-token mismatches (at most 3 paragraphs). |
+| `run_log.json` | Output of `scripts/runlog.py`: one timestamped record per workflow step with the model calls it used — the efficiency evidence (see Step 6). |
 | `human_confirmation_list.md` | Every flagged item with its paragraph ID, for a human to confirm. |
 | `result.json` | Structured result with `case_id`, `status`, `sources`, `uncertainty`, `limitations`, `metrics`. Built by `scripts/assemble_result.py`. |
 
@@ -59,6 +59,20 @@ In `/app/output/` (work in `/app/work/`):
 4. Create `/app/work/` and `/app/output/` immediately, and save a
    `case-notes.md` there with the case_id, source file, scope and target
    language before doing anything else (save partial deliverables early).
+5. Start the run log — it is the efficiency evidence, and it costs one
+   command:
+
+```bash
+python3 scripts/runlog.py init --case <case_id> --out /app/work/run_log.json
+```
+
+Record every step as you go (`runlog.py record --log
+/app/work/run_log.json --step <name> --model-calls <n> --note "..."`):
+`translate` (model calls = translation batches), `review`,
+`backtranslation`, and one `verify` record per `verify.py` run
+(model calls 0 — the record proves the run happened and counts the
+iterations). Steps that use no model call are still recorded with
+`--model-calls 0`; an unrecorded step is an unproven step.
 
 ### Step 0b — Preflight (do this before touching the case)
 
@@ -170,6 +184,18 @@ that matter most:
 - **Table paragraphs** (type `table` in `paragraphs.json`): translate
   cell by cell, keep the column order and every number; do not turn the
   table into prose sentences.
+- **Reference paragraphs** (type `reference`): copy the source text
+  unchanged — author names, journal titles and article titles stay in
+  the source language. Record "reference kept verbatim in source
+  language" in the rationale. Translating a reference entry garbles
+  the bibliographic data it exists to preserve; `verify.py` flags a
+  translated reference.
+- **A number keeps the unit it came with.** "0.32 V" stays "0.32 V",
+  never "0.32 mV"; "48 mV" stays "48 mV", never "48 V". When two values
+  in one paragraph use different units, check each number against its
+  own unit before finishing the paragraph — a swapped unit keeps every
+  digit and every unit, so it reads as fluent and correct while
+  reversing the science.
 - **Locked glossary is mandatory, not advisory.** Every occurrence of a
   locked term uses exactly its locked translation. If a locked
   translation is wrong, fix the glossary and re-translate the affected
@@ -222,7 +248,13 @@ flagged), **units** (number-attached units preserved),
 `Eq. (3)` cited mid-sentence must survive, verbatim or as `式 (3)`),
 **figure/table numbers**, **citations** (bracket, author-year and
 narrative forms: `[12]`, `(Smith, 2020)`, `Smith et al. (2021)`),
-**negation** (source negation words must have a target-language
+**number–unit pairing** (a number attached to a different unit than
+its source — `0.32 V` rendered as `0.32 mV` — is a blocking issue;
+a number whose unit is present but detached is a flag),
+**figure/table labels** (the number must survive with its label:
+`Figure 1` -> `图 1`, not a bare digit that happens to appear
+elsewhere), **reference verbatim** (a translated reference-list entry
+is flagged), **negation** (source negation words must have a target-language
 counterpart from `resources/negation-map.json`), **glossary
 consistency**, **glossary variants** (a rendering the glossary lists as
 rejected must not appear), **marker balance** (ASCII brackets/parens
@@ -254,7 +286,9 @@ re-read every translation against its source with
 `resources/review-checklist.md` — sentence coverage, no added content,
 pronoun referents, negation/qualifier scope, connective direction,
 term consistency across title / abstract / body / captions, numbers
-attached to the right thing, tables kept tabular, uncertainty honesty.
+attached to the right thing (including number–unit pairing and
+figure/table labels), tables kept tabular, references kept verbatim,
+uncertainty honesty.
 Review in batches of at most 5 paragraphs per model call and write
 findings to `/app/work/review_report.json` as you go (same append-early
 rule as translation). Every `sentence-count-drop`, `number-added` and
@@ -299,6 +333,7 @@ thing.
 2. Copy `translation.json`, `glossary.json`,
    `verification_report.json`, `glossary_check.json`,
    `review_report.json`, `backtranslation_report.json`,
+   `run_log.json`,
    `human_confirmation_list.md` to `/app/output/`.
 3. Assemble the structured result (never hand-write it):
 
@@ -311,6 +346,7 @@ python3 scripts/assemble_result.py --case /input/case.json \
     --glossary-check /app/work/glossary_check.json \
     --review /app/work/review_report.json \
     --backtranslation /app/work/backtranslation_report.json \
+    --run-log /app/work/run_log.json \
     --out /app/output/result.json [--status completed|partial]
 ```
 
@@ -318,15 +354,22 @@ python3 scripts/assemble_result.py --case /input/case.json \
 forces `status: partial` (or `failed` if there is no translation at
 all) whenever an artifact is missing or verification did not PASS.
 Informational paragraph flags (e.g. the `table block` flag) do not force
-`partial` — only genuine truncation warnings do. `result.json` fields:
+`partial` — only genuine truncation warnings do. After assembling,
+record the assemble step in the run log and run
+`assemble_result.py` once more, so the metrics in `result.json`
+include the final run-log record (otherwise the metrics describe the
+log as it was before the last step). `result.json` fields:
 `case_id`, `status`, `task`, `source_lang`, `target_lang`, `translation`,
 `glossary`, `evidence` (source stats + verification summary + source
 files), `uncertainty` (one entry per flagged paragraph), `metrics`
 (coverage rate, verification verdict and flag counts including
 untranslated fragments, variant violations, equation-reference and
-marker issues, glossary consistency rate, review findings,
-back-translation checked/mismatch counts — all computed from the
-artifacts, never asserted), `limitations`, `outputs`.
+marker issues, wrong unit attachments, missing number–unit pairs,
+figure/table mismatches and non-verbatim references, glossary
+consistency rate, review findings,
+back-translation checked/mismatch counts, run-log model calls /
+verify runs / elapsed seconds / paragraphs per model call — all
+computed from the artifacts, never asserted), `limitations`, `outputs`.
 
 ## Dependencies and fallbacks
 
@@ -372,6 +415,12 @@ degrades with an honest status instead of failing silently.
 - The negation check is word-based: a negation expressed by a different
   construction (e.g. Chinese word order or a positive paraphrase) is
   flagged for human confirmation, not auto-failed.
+- The number–unit pairing check only sees ASCII units from its list
+  (`V`, `mV`, `eV`, `°C`, `%`, …) attached directly to a number. A unit
+  legitimately rendered in target-language words (伏特 for V) is not a
+  pair at all — the pre-existing unit check already reports the missing
+  ASCII unit as blocking, so render units in their ASCII form unless
+  the glossary locks a translated unit.
 - Two-column PDFs with interleaved reading order can defeat
   `pdftotext -layout`; if paragraph order looks wrong in
   `paragraphs.json`, fix the order there before translating and record
@@ -400,3 +449,6 @@ degrades with an honest status instead of failing silently.
    `limitations` list whenever anything is uncertain.
 7. No file in the output claims a score, a benchmark result, or a fact
    that was not produced by running the scripts on the actual input.
+8. `run_log.json` exists, has one record per workflow step actually
+   run, and `result.json` `metrics` carries the run-log counts
+   (model calls, verify runs, elapsed seconds) computed from it.

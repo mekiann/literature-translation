@@ -1,0 +1,45 @@
+=== PAGE 1 ===
+SAMPLE INPUT 3 -- created by the skill author for local testing only.
+This is NOT an official case, NOT a real paper, and NOT a test answer.
+It exists only to exercise the v1.3 paths of verify.py: number-unit
+pairing, figure/table label proximity, and verbatim reference entries.
+
+A Nickel Catalyst with Low Overpotential and Fast Kinetics
+
+Abstract
+
+We report a nickel catalyst for the oxygen evolution reaction. The
+overpotential at 10 mA cm-2 is 0.32 V, and the Tafel slope is 48 mV dec-1.
+The catalyst retains 92% of its activity after 200 cycles, and it does
+not degrade when the temperature reaches 80 °C.
+
+1. Introduction
+
+The oxygen evolution reaction is slow, and no catalyst is stable enough
+for long operation. Figure 2 compares our catalyst with 2 commercial
+catalysts, and Table 3 lists the kinetic parameters. As shown in Eq. (1),
+the overpotential depends on the Tafel slope (Liu et al., 2021).
+
+Figure 2. Polarization curves for the nickel catalyst and the 2 commercial
+catalysts in Table 3. The nickel catalyst reaches 10 mA cm-2 at 0.32 V,
+while the commercial catalysts need 0.45 V and 0.51 V.
+
+Catalyst          Overpotential (V)    Tafel slope (mV dec-1)
+Ni/C              0.32                 48
+Pt/C              0.45                 71
+IrO2              0.51                 66
+
+=== PAGE 2 ===
+2. Methods
+
+The catalyst was prepared at 180 °C for 6 hours. The loading was
+0.4 mg cm-2 on nickel foam. Only the nickel catalyst was tested at
+80 °C; the commercial catalysts were not tested above 25 °C.
+
+E = E0 + 0.059 log(j/j0)    (1)
+
+References
+
+[21] Liu et al., Journal of Catalysis, 2021.
+
+[22] Zhang & Wang, Nature Energy, 2023.

@@ -112,6 +112,21 @@ each batch immediately, same crash-safety rule as translation):
     rejected) instead of — or in addition to — the locked one?
     Cross-check the `marker-unbalanced` and `glossary-variant-used`
     flags from `verify.py`. An unclosed marker is blocking.
+12. **Numbers keep their units, figures keep their labels.** For every
+    "number + unit" pair in the source, is the number still attached to
+    the same unit (0.32 V, not 0.32 mV; 48 mV, not 48 V)? Is every
+    Figure/Table number still attached to its label (Figure 1 -> 图 1,
+    not a bare "1" that happens to appear elsewhere)? Cross-check the
+    `unit-attached-to-wrong-number`, `number-unit-pair-missing` and
+    `figure-table-mismatch` findings from `verify.py`. A swapped unit
+    or a dropped label is blocking: the digits all survive, so only
+    this check sees it.
+13. **References kept verbatim.** Is every reference-list paragraph an
+    unchanged copy of its source (author names, journal and article
+    titles in the source language)? Cross-check the
+    `reference-not-verbatim` flags from `verify.py`. A translated
+    reference entry is a flag with the reason recorded -- fix it by
+    restoring the source text, not by editing the report.
 
 ## After the review pass
 

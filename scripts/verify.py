@@ -58,6 +58,24 @@ to a paragraph is recorded as "skipped", never as a pass):
                       ("variants"); if one appears in the translation it
                       is flagged even when the locked rendering is also
                       present (the count check alone cannot see it).
+ 16. number-unit-pair -- a number keeps the unit it came with: for every
+                      "number + unit" pair in the source (0.32 V, 48 mV,
+                      300 °C), the same number must appear with the same
+                      unit in the translation. A number attached to a
+                      DIFFERENT unit (0.32 mV for 0.32 V) is a blocking
+                      issue -- the digits and the units are all present,
+                      so no earlier check sees the swap. A number whose
+                      unit is present but detached is a flag.
+ 17. figure-table-label -- a Figure/Table number must survive WITH its
+                      label (Figure 1 -> 图 1, Table 2 -> 表 2). The old
+                      check accepted any stray digit, so a translation
+                      that dropped "Figure" but kept a "1" somewhere
+                      else passed; it no longer does.
+ 18. reference-verbatim -- a reference-list paragraph is bibliographic
+                      data, not prose: it is copied unchanged (see the
+                      translation prompt). A translated reference entry
+                      is a flag: author names and journal titles must
+                      not be rendered into the target language.
 
 Output: verification_report.json with per-paragraph results, a summary
 count, and a human_confirmation_list.md with every flagged item and the
@@ -145,6 +163,13 @@ UNTRANSLATED_ALLOW = {"et", "al", "in", "vivo", "vitro", "situ", "ex",
                       "van", "der", "le", "al."}
 UNTRANSLATED_RUN = re.compile(r"(?:[A-Za-z]{2,}(?:-[A-Za-z]+)?)(?:\s+[A-Za-z]{2,}(?:-[A-Za-z]+)?){2,}")
 CJK = re.compile(r"[\u4e00-\u9fff]")
+# Units usable in a number-unit pair check (check 16): the UNITS list
+# plus "%". Longest first, so "mV" is tried before "V" and "keV" before
+# "eV" -- otherwise "0.12 eV" would match the "V" and miss the "eV".
+PAIR_UNITS = sorted(set(UNITS) | {"%"}, key=len, reverse=True)
+PAIR_RE = re.compile(
+    r"(\d+(?:[.,]\d+)*)\s*(" + "|".join(re.escape(u) for u in PAIR_UNITS)
+    + r")(?![A-Za-z])")
 NEG_EN = ["not", "no ", "never", "without", "cannot", "can't", "fail",
           "fails", "failed", "absence", "lack", "only", "unless",
           "neither", "nor ", "unable", "insufficient", "does not",
@@ -191,6 +216,16 @@ def check_untranslated(src, tgt, ptype):
     return []
 
 
+def find_number_unit_pairs(text):
+    """(number, unit) pairs where a number is directly followed by a
+    unit: "0.32 V", "48 mV", "300 °C", "95%". Numbers with no unit
+    attached ("1,248 structures", "100 hours") produce no pair and are
+    not checked here. The (?![A-Za-z]) guard stops "5 samples" matching
+    the "s" unit and "12 hours" matching "h"."""
+    return {(norm_num(m.group(1)), m.group(2))
+            for m in PAIR_RE.finditer(text)}
+
+
 def check_marker_balance(tgt):
     """ASCII brackets/parens must balance: an unclosed [UNCERTAIN or
     citation bracket corrupts the audit trail. Full-width Chinese
@@ -228,9 +263,17 @@ def check_paragraph(src, tgt, glossary_terms, neg_map, ptype="paragraph",
             if u not in tgt:
                 issues.append({"kind": "unit-missing", "token": u})
     for m in FIGTAB.finditer(src):
-        if m.group(0) not in tgt and m.group(1) not in tgt:
-            issues.append({"kind": "figure-table-mismatch",
-                           "token": m.group(0)})
+        num = m.group(1)
+        # The number must survive WITH its label: verbatim ("Figure 1")
+        # or rendered ("图 1", "表 2"). A bare digit somewhere else in
+        # the paragraph does not count -- that was the old false pass.
+        if m.group(0) in tgt:
+            continue
+        if re.search(r"(?:Fig\.|Figure|Table|Scheme|\u56fe|\u8868)\s*\(?"
+                     + re.escape(num) + r"\)?", tgt, re.I):
+            continue
+        issues.append({"kind": "figure-table-mismatch",
+                       "token": m.group(0)})
     for pat, name in ((CITE_BRACKET, "citation"), (CITE_AUTHOR, "citation"),
                       (CITE_AUTHOR_YEAR, "citation"),
                       (CITE_NARRATIVE, "citation"),
@@ -251,6 +294,40 @@ def check_paragraph(src, tgt, glossary_terms, neg_map, ptype="paragraph",
         if not ok:
             issues.append({"kind": "equation-reference-missing",
                            "token": m.group(0)})
+    # Number-unit pairing (check 16): a number keeps the unit it came
+    # with. "0.32 V" rendered as "0.32 mV" keeps every digit and every
+    # unit, so the number check and the unit check both pass -- only the
+    # pairing sees the swap. Attached to a different unit = blocking;
+    # unit present somewhere but detached from its number = flag; unit
+    # absent entirely is already a blocking unit-missing issue above,
+    # so it is not reported twice here.
+    tgt_pairs = find_number_unit_pairs(tgt)
+    for num, unit in sorted(find_number_unit_pairs(src)):
+        if (num, unit) in tgt_pairs:
+            continue
+        wrong = sorted({u for (n, u) in tgt_pairs
+                        if n == num and u != unit})
+        if wrong:
+            issues.append({"kind": "unit-attached-to-wrong-number",
+                           "token": f"{num} {unit} -> {num} {wrong[0]}"})
+        elif unit in tgt:
+            flags.append({"kind": "number-unit-pair-missing",
+                          "token": f"{num} {unit}"})
+    # Reference paragraphs are bibliographic data, copied unchanged
+    # (check 18): a translated reference garbles author names and
+    # journal titles. Bracketed [NOTE: ...] markers are stripped before
+    # comparing, so an added note does not count as a translation.
+    if ptype == "reference":
+        # Only translator markers are stripped before comparing: the
+        # citation bracket itself ("[12]") is part of the reference and
+        # must survive. Stripping every "[...]" span would delete it
+        # and flag every verbatim reference.
+        clean_tgt = re.sub(r"\[(?:UNCERTAIN|AMBIGUOUS|NOTE)\b[^\]]*\]",
+                           "", tgt)
+        if " ".join(clean_tgt.split()) != " ".join(src.split()):
+            flags.append({"kind": "reference-not-verbatim",
+                          "token": "reference entry translated instead "
+                                   "of copied unchanged"})
     if EQNUM.search(src.strip()) and not EQNUM.search(tgt.strip()):
         issues.append({"kind": "equation-number-missing",
                        "token": EQNUM.search(src.strip()).group(0)})
@@ -357,6 +434,7 @@ def main():
     n_blocking = n_flags = 0
     n_sent_drop = n_num_added = n_short = 0
     n_untrans = n_variant = n_eqref = n_marker = 0
+    n_unit_wrong = n_pair_missing = n_figtab = n_ref_not_verbatim = 0
     for pid in sorted(src_by_id):
         p = src_by_id[pid]
         if pid not in tr_by_id:
@@ -385,6 +463,14 @@ def main():
         n_variant += sum(1 for f in flags if f["kind"] == "glossary-variant-used")
         n_eqref += sum(1 for i in issues if i["kind"] == "equation-reference-missing")
         n_marker += sum(1 for i in issues if i["kind"] == "marker-unbalanced")
+        n_unit_wrong += sum(1 for i in issues
+                            if i["kind"] == "unit-attached-to-wrong-number")
+        n_figtab += sum(1 for i in issues
+                        if i["kind"] == "figure-table-mismatch")
+        n_pair_missing += sum(1 for f in flags
+                              if f["kind"] == "number-unit-pair-missing")
+        n_ref_not_verbatim += sum(1 for f in flags
+                                  if f["kind"] == "reference-not-verbatim")
         report["paragraphs"].append(
             {"id": pid, "page": p.get("page"), "type": p.get("type"),
              "status": "ok" if not issues else "issues",
@@ -399,6 +485,10 @@ def main():
                          "variant_violations": n_variant,
                          "equation_reference_missing": n_eqref,
                          "marker_unbalanced": n_marker,
+                         "unit_wrong_attachments": n_unit_wrong,
+                         "number_unit_pairs_missing": n_pair_missing,
+                         "figure_table_mismatches": n_figtab,
+                         "references_not_verbatim": n_ref_not_verbatim,
                          "verdict": ("PASS" if n_blocking == 0 and not missing
                                      else "FAIL")}
     with open(args.out, "w", encoding="utf-8") as f:

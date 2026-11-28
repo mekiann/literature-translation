@@ -1,5 +1,72 @@
 # Changelog — literature-translation skill
 
+## v1.3 — 2026-11-29
+
+Improvement resubmission after the third scored attempt (78.6667;
+leader 85.0, gap 6.33). No scores, benchmark results or case answers
+are claimed here; the only measured results are the local sample runs
+in `README.md`.
+
+- **New check in `verify.py`: number–unit pairing (check 16).** For
+  every "number + unit" pair in the source (0.32 V, 48 mV, 300 °C,
+  95%), the same number must appear with the same unit in the
+  translation. A number attached to a *different* unit (0.32 V
+  rendered as 0.32 mV) is a blocking issue: the digits and the units
+  are all present, so the number check, the unit check, the review
+  pass's token reading and the back-translation token comparison all
+  pass it — only the pairing sees the swap. A number whose unit is
+  present but detached from it is a flag; a unit absent entirely is
+  already a blocking `unit-missing` issue and is not reported twice.
+  `assemble_result.py` reports the new counts in `result.json`
+  `metrics` (`unit_wrong_attachments`, `number_unit_pairs_missing`).
+- **Figure/table check tightened (check 17).** A figure/table number
+  must now survive *with its label* (`Figure 1` -> `图 1`,
+  `Table 2` -> `表 2`). The old check accepted any stray digit, so a
+  translation that dropped "Figure" but kept a "1" from another number
+  passed. A bare digit no longer counts.
+- **References codified as verbatim (check 18).** The v1.2 sample runs
+  already copied reference-list paragraphs unchanged, but no rule said
+  so; the translation prompt and SKILL.md Step 4 now state it
+  explicitly (author names, journal and article titles stay in the
+  source language), and `verify.py` flags a translated reference
+  entry (`reference-not-verbatim`; bracketed `[NOTE: ...]` markers are
+  stripped before comparing, so an added note is not a violation).
+- **New: run log for efficiency evidence (Step 0/6).**
+  `scripts/runlog.py` (`init` / `record` / `summary`, stdlib only)
+  appends one timestamped record per workflow step with the model
+  calls it used; `assemble_result.py --run-log` reports
+  `run_log_model_calls`, `run_log_verify_runs`,
+  `run_log_elapsed_seconds` and `paragraphs_per_model_call` as
+  computed metrics. Until v1.3 nothing recorded what a run actually
+  cost, so the efficiency-gain claim was prose; it is now a number
+  computed from the log. `run_log.json` is a listed output artifact.
+- **Preflight gap fixed.** `scripts/preflight.py` now requires
+  `resources/backtranslation-checklist.md` (the Step 5c checklist was
+  never in its required-files list, so a missing file would not have
+  been caught) and the new `scripts/runlog.py`.
+- **Review checklist gains checks 12 and 13** (number–unit attachment
+  and figure/table labels; references kept verbatim), each cross-checked
+  against the new verifier findings.
+- **Third worked sample.** `examples/sample-source-3.txt` exercises the
+  paths samples 1–2 never touch: two close values with different units
+  in one paragraph (0.32 V vs 48 mV), a figure reference whose digit
+  also appears as an unrelated count, a table whose header carries the
+  units, and a two-entry reference list. Full pipeline outputs are in
+  `examples/sample-outputs-3/` (verify PASS, 0 blocking issues, 1 flag
+  — the P010 `negation-unverified` flag, confirmed legitimate in the
+  review pass: `were not tested` is correctly rendered as 未, which
+  the word-based check cannot see; glossary 17 occurrences,
+  0 violations; review 1 finding, 0 open; back-translation 2 checked,
+  0 mismatches; result `completed`, 0 limitations; run log 6 steps,
+  5 model calls, 2 verify runs, 227.0 s elapsed, 2.8 paragraphs per
+  model call). Only the 8 result artifacts are copied into
+  `examples/sample-outputs-3/` — `paragraphs.json`,
+  `glossary_candidates.csv`, `translation.md` and
+  `human_confirmation_list.md` are regenerable intermediates and stay
+  in the work dir, because the submission is at the platform's 50-file
+  limit (see `README.md`). A negative test with three injected errors
+  proves all three new v1.3 checks fire (see `README.md`).
+
 ## v1.2 — 2026-11-28
 
 Improvement resubmission after the second scored attempt (74.3333).

@@ -12,8 +12,8 @@ papers. It targets the four failure modes in the task statement:
 |---|---|
 | 术语稳 (terminology) | Terms are extracted from the source, locked to exactly one translation in `glossary.json`, and enforced by two independent checks (`glossary.py check`, `verify.py`). The glossary is executed, not just written in a prompt. |
 | 段落全 (paragraph completeness) | The source is segmented into numbered paragraphs (`P001…`) with page/section provenance; the translation must contain every ID exactly once, and `verify.py` fails otherwise. Cross-page/column joins are handled in the segmenter. |
-| 关系准 (relations) | The translation prompt has explicit rules for pronoun referents, negation/qualifier scope, causal vs concessive connectives, and verbatim protection of numbers, units, formulas, figure/table numbers and citations. `verify.py` checks all of those tokens mechanically. |
-| 可核验 (verifiability) | Every translated paragraph carries its source text, a one-sentence rationale, and explicit `[UNCERTAIN]`/`[AMBIGUOUS]` markers. Verification output and a human-confirmation list are part of the deliverables. New in v1.1: a second-pass review (`resources/review-checklist.md`) re-reads every translation against its source for meaning — sentence coverage, referents, negation scope, connective direction — and records findings in `review_report.json`; `verify.py` also flags dropped sentences, invented numbers and suspiciously short paragraphs. New in v1.2: the verifier also catches leftover source-language text, dropped inline equation references, expanded citation forms, unclosed markers and rejected glossary variants; a back-translation spot-check (`resources/backtranslation-checklist.md`) round-trips the riskiest paragraphs; `scripts/preflight.py` catches setup errors before any model budget is spent. |
+| 关系准 (relations) | The translation prompt has explicit rules for pronoun referents, negation/qualifier scope, causal vs concessive connectives, and verbatim protection of numbers, units, formulas, figure/table numbers and citations. `verify.py` checks all of those tokens mechanically. New in v1.3: a number must keep the unit it came with (0.32 V, never 0.32 mV), and a figure/table number must survive with its label — both were invisible to every earlier check. |
+| 可核验 (verifiability) | Every translated paragraph carries its source text, a one-sentence rationale, and explicit `[UNCERTAIN]`/`[AMBIGUOUS]` markers. Verification output and a human-confirmation list are part of the deliverables. New in v1.1: a second-pass review (`resources/review-checklist.md`) re-reads every translation against its source for meaning — sentence coverage, referents, negation scope, connective direction — and records findings in `review_report.json`; `verify.py` also flags dropped sentences, invented numbers and suspiciously short paragraphs. New in v1.2: the verifier also catches leftover source-language text, dropped inline equation references, expanded citation forms, unclosed markers and rejected glossary variants; a back-translation spot-check (`resources/backtranslation-checklist.md`) round-trips the riskiest paragraphs; `scripts/preflight.py` catches setup errors before any model budget is spent. New in v1.3: reference-list paragraphs are codified as copied verbatim (previously only implicit); a run log (`scripts/runlog.py`) records model calls, verify iterations and elapsed time per run, so the efficiency claim is a computed metric instead of prose. |
 
 ## Files in this submission
 
@@ -24,8 +24,9 @@ papers. It targets the four failure modes in the task statement:
 | `scripts/preflight.py` | New in v1.2: pre-run check — Python version, `pdftotext` presence, required files, SKILL.md frontmatter, JSON resources, GITHUB_URL.txt, script compilation, platform file/size limits. |
 | `scripts/segment.py` | `source.txt` → `paragraphs.json` (IDs, pages, sections, types, sentences, flags). |
 | `scripts/glossary.py` | `extract`: candidate terms → CSV (phrases, single-word terms, table headers). `check`: locked-glossary enforcement against a translation, including rejected `variants`. |
-| `scripts/verify.py` | Coverage / numbers / numbers-added / sentence-count / much-shorter / units / formulas / equation references / figures-tables / citations (bracket, author-year, narrative) / negation / glossary consistency / glossary variants / marker balance / untranslated fragments → `verification_report.json` + `human_confirmation_list.md`. |
-| `scripts/assemble_result.py` | Assembles `result.json` from the work artifacts, including a computed `metrics` block; never invents counts or status. |
+| `scripts/verify.py` | Coverage / numbers / numbers-added / sentence-count / much-shorter / units / number–unit pairing / formulas / equation references / figures-tables (with label) / citations (bracket, author-year, narrative) / negation / glossary consistency / glossary variants / marker balance / untranslated fragments / reference-verbatim → `verification_report.json` + `human_confirmation_list.md`. |
+| `scripts/runlog.py` | New in v1.3: append-only run log — `init` / `record` / `summary`; one timestamped record per workflow step with the model calls it used (the efficiency evidence for `result.json` metrics). |
+| `scripts/assemble_result.py` | Assembles `result.json` from the work artifacts, including a computed `metrics` block; never invents counts or status. New in v1.3: `--run-log` adds model calls, verify runs, elapsed seconds and paragraphs per model call. |
 | `resources/translation-prompt.md` | Per-paragraph translation prompt template + batching rule. |
 | `resources/review-checklist.md` | Second-pass review checklist + prompt (Step 5b): sentence coverage, referents, negation scope, connective direction, cross-document term consistency, untranslated fragments, marker balance. |
 | `resources/backtranslation-checklist.md` | New in v1.2: back-translation spot-check (Step 5c) — round-trip up to 3 high-risk paragraphs and compare protected tokens. |
@@ -35,9 +36,11 @@ papers. It targets the four failure modes in the task statement:
 | `GITHUB_URL.txt` | Public link to this work: https://github.com/mekiann/literature-translation (line 2: `SKILL.md`). |
 | `examples/sample-source.txt` | SAMPLE input created by the author for local testing (not a real paper, not an official case). |
 | `examples/sample-source-2.txt` | New in v1.2: second SAMPLE input exercising the paths sample 1 never touches — a table block, an equation, a figure caption, an already-Chinese paragraph, and a short body sentence containing a section word ("The results confirm the trend."). |
+| `examples/sample-source-3.txt` | New in v1.3: third SAMPLE input exercising the paths samples 1–2 never touch — two close values with different units in one paragraph (0.32 V vs 48 mV), a figure reference whose digit also appears as an unrelated count, a table whose header carries the units, and a two-entry reference list. |
 | `examples/minimal-example.md` | One minimal call example with labelled EXAMPLE output. |
 | `examples/sample-outputs/` | Outputs of the local test run on sample 1 (labelled SAMPLE). |
 | `examples/sample-outputs-2/` | New in v1.2: outputs of the local test run on sample 2 (labelled SAMPLE), including `backtranslation_report.json`. |
+| `examples/sample-outputs-3/` | New in v1.3: result artifacts of the local test run on sample 3 (labelled SAMPLE), including `run_log.json`. Only the 8 result artifacts are kept here — `paragraphs.json`, `glossary_candidates.csv`, `translation.md` and `human_confirmation_list.md` are regenerable intermediates left in the work dir, because the submission is at the platform's 50-file limit. |
 
 ## How to run it on a case (exact steps)
 
@@ -49,6 +52,9 @@ to the skill directory.
 # 0. Discover the input
 cat /input/case.json          # record case_id; find the source material
 cat task.md
+#    New in v1.3: start the run log now (one record per step, with the
+#    model calls each step used — the efficiency evidence):
+python3 scripts/runlog.py init --case <case_id> --out /app/work/run_log.json
 
 # 0b. Preflight (new in v1.2) — fix setup errors before spending budget
 python3 scripts/preflight.py
@@ -74,6 +80,9 @@ python3 scripts/glossary.py extract --paragraphs /app/work/paragraphs.json \
 #    to /app/work/translation.json immediately.
 #    translation.json entries: {"id", "source_text", "translation",
 #    "uncertain": [], "rationale": "..."}
+#    New in v1.3: record the step when it is done:
+python3 scripts/runlog.py record --log /app/work/run_log.json \
+    --step translate --model-calls <batches used> --note "..."
 
 # 5. Verify and fix (repeat until PASS or honestly partial)
 python3 scripts/verify.py --paragraphs /app/work/paragraphs.json \
@@ -87,11 +96,19 @@ python3 scripts/glossary.py check --glossary /app/work/glossary.json \
 #    verify exit 0 = PASS, 1 = blocking issues, 2 = flags only.
 #    New in v1.1: sentence-count-drop, number-added and much-shorter
 #    flags — confirm or fix each one in the review pass, never ignore.
+#    New in v1.3: record every verify.py run in the run log (it counts
+#    the verify iterations):
+python3 scripts/runlog.py record --log /app/work/run_log.json \
+    --step verify --model-calls 0 --note "verify.py run N: <verdict>"
 
 # 5b. Second-pass review (mandatory; see resources/review-checklist.md)
 #    Re-read every translation against its source in batches of <= 5
 #    paragraphs; write findings to /app/work/review_report.json as you
 #    go. Fix every blocking finding, re-run verify + glossary check.
+#    New in v1.3: record the review and back-translation steps too:
+python3 scripts/runlog.py record --log /app/work/run_log.json \
+    --step review --model-calls <batches used> --note "..."
+#    (and after the back-translation spot-check: --step backtranslation)
 
 # 5c. Back-translation spot-check (new in v1.2, mandatory; see
 #    resources/backtranslation-checklist.md) — at most 3 paragraphs with
@@ -104,7 +121,8 @@ python3 scripts/glossary.py check --glossary /app/work/glossary.json \
 #    Write /app/output/translation.md (## P001 headings, source in a quote
 #    block, then the translation, then any [UNCERTAIN] notes).
 #    Copy translation.json, glossary.json, verification_report.json,
-#    human_confirmation_list.md to /app/output/.
+#    glossary_check.json, review_report.json, backtranslation_report.json,
+#    run_log.json, human_confirmation_list.md to /app/output/.
 python3 scripts/assemble_result.py --case /input/case.json \
     --paragraphs /app/work/paragraphs.json \
     --translation /app/work/translation.json \
@@ -113,14 +131,33 @@ python3 scripts/assemble_result.py --case /input/case.json \
     --glossary-check /app/work/glossary_check.json \
     --review /app/work/review_report.json \
     --backtranslation /app/work/backtranslation_report.json \
+    --run-log /app/work/run_log.json \
+    --out /app/output/result.json
+#    New in v1.3: record the assemble step, then run assemble_result.py
+#    once more, so result.json metrics include the final run-log record:
+python3 scripts/runlog.py record --log /app/work/run_log.json \
+    --step assemble --model-calls 0 --note "..."
+python3 scripts/assemble_result.py --case /input/case.json \
+    --paragraphs /app/work/paragraphs.json \
+    --translation /app/work/translation.json \
+    --glossary /app/work/glossary.json \
+    --verification /app/work/verification_report.json \
+    --glossary-check /app/work/glossary_check.json \
+    --review /app/work/review_report.json \
+    --backtranslation /app/work/backtranslation_report.json \
+    --run-log /app/work/run_log.json \
     --out /app/output/result.json
 ```
 
 `result.json` fields: `case_id`, `status` (`completed` | `partial` |
 `failed`), `task`, `source_lang`, `target_lang`, `translation`,
 `glossary`, `evidence` (source stats, verification summary, source
-files), `metrics` (coverage rate, verification verdict and flag counts,
-glossary consistency rate, review findings — computed from the artifacts,
+files), `metrics` (coverage rate, verification verdict and flag counts
+including wrong unit attachments, missing number–unit pairs,
+figure/table mismatches and non-verbatim references, glossary
+consistency rate, review findings, back-translation counts, and — new
+in v1.3, from `--run-log` — model calls, verify runs, elapsed seconds
+and paragraphs per model call — computed from the artifacts,
 never asserted), `uncertainty` (one entry per flagged paragraph),
 `limitations`, `outputs` (filenames). `assemble_result.py` forces
 `partial` whenever an artifact is missing or verification did not PASS.
@@ -321,6 +358,109 @@ citation, the dropped inline equation reference, the leftover English
 sentence, and the unclosed marker. (The corrupt-test files live in the
 work dir, not in the submission.)
 
+## Local test 3 — sample 3 (v1.3, 2026-11-29)
+
+Sample 3: `examples/sample-source-3.txt` — a 14-paragraph invented
+excerpt written by the author for the paths samples 1–2 never exercise:
+two close values with different units in one paragraph (0.32 V vs
+48 mV dec-1), a figure reference whose digit also appears as an
+unrelated count ("Figure 2" + "2 commercial catalysts"), a table whose
+header carries the units, and a two-entry reference list. Labelled
+SAMPLE everywhere; **not** an official case.
+
+Commands run (2026-11-29, dev VM, skill v1.3; work dir
+`~/workspace/bohrium/lt-work-3/`, result artifacts copied to
+`examples/sample-outputs-3/`):
+
+```bash
+python3 scripts/runlog.py init --case SAMPLE-3-local-test --out work/run_log.json
+# -> run log started for case SAMPLE-3-local-test
+python3 scripts/preflight.py --root <submission-dir>
+# -> preflight: 42 files, 252599 bytes, 0 errors, 0 warnings
+python3 scripts/extract_text.py --input examples/sample-source-3.txt --out work/source.txt
+# -> extracted 1689 bytes via plain-text passthrough
+python3 scripts/segment.py --input work/source.txt --out work/paragraphs.json
+# -> 14 paragraphs (4 body, 5 headings, 1 captions, 1 tables, 1 equations,
+#    2 references), 1 flagged (the table block, informational)
+python3 scripts/glossary.py extract --paragraphs work/paragraphs.json \
+    --out work/glossary_candidates.csv --min-count 2
+# -> 5 candidate terms: commercial catalysts (3), nickel catalyst (3),
+#    overpotential (3), Tafel slope (3), oxygen evolution reaction (2)
+# Glossary locked by hand from the candidates (6 terms: the 5 candidates
+# in singular form plus the manually added single-occurrence load-bearing
+# term "nickel foam" -> 泡沫镍; rejected variants 超电势 for
+# "overpotential" and 市售催化剂 for "commercial catalyst"); translation
+# done paragraph by paragraph per the skill (3 batches). References P013
+# and P014 copied verbatim, as the new v1.3 rule requires.
+python3 scripts/verify.py --paragraphs work/paragraphs.json \
+    --translation work/translation.json --glossary work/glossary.json \
+    --out work/verification_report.json \
+    --human-list work/human_confirmation_list.md
+# -> verify: PASS -- 0 blocking issues, 1 flags, 0 missing paragraphs
+#    (the 1 flag is P010 negation-unverified: "were not tested" is
+#    rendered as 未, which the word-based check cannot see; confirmed
+#    legitimate in the review pass. New v1.3 checks: 0 wrong unit
+#    attachments, 0 missing number-unit pairs, 0 figure/table
+#    mismatches, 0 non-verbatim references — no false positives.)
+python3 scripts/glossary.py check --glossary work/glossary.json \
+    --translation work/translation.json --out work/glossary_check.json
+# -> glossary check: 17 occurrences, 0 violations
+# Review pass (resources/review-checklist.md, all 14 paragraphs,
+# checks 1–13): 1 finding (flag, fixed): the P010 negation flag,
+# confirmed as a legitimate 未 rendering with the reason recorded.
+# Back-translation spot-check (resources/backtranslation-checklist.md,
+# P004 + P007, the two paragraphs with the most numbers): 0 mismatches.
+python3 scripts/assemble_result.py --case work/case.json \
+    --paragraphs work/paragraphs.json --translation work/translation.json \
+    --glossary work/glossary.json --verification work/verification_report.json \
+    --glossary-check work/glossary_check.json --review work/review_report.json \
+    --backtranslation work/backtranslation_report.json \
+    --run-log work/run_log.json --out work/result.json
+# -> result.json: case SAMPLE-3-local-test, status completed, 14 translated paragraphs, 0 limitations
+#    metrics: coverage_rate 1.0, verification PASS, glossary_consistency_rate 1.0,
+#    review_findings_total 1, review_findings_open 0, backtranslation_checked 2,
+#    backtranslation_token_mismatches 0, run_log_model_calls 5, run_log_verify_runs 2,
+#    run_log_steps_recorded 6, run_log_elapsed_seconds 227.0, paragraphs_per_model_call 2.8
+#    (the assemble step was recorded in the run log and assemble_result.py
+#    re-run once, so the metrics include the final record; elapsed time is
+#    wall-clock between the first and last run-log records)
+```
+
+Regression check (v1.3 scripts on the v1.1/v1.2 sample translations,
+2026-11-29): sample 1 and sample 2 both still `verify: PASS -- 0
+blocking issues, 0 flags` — the three new v1.3 checks add no false
+positives on the old samples. (One bug was found and fixed during this
+regression run: the first version of the reference-verbatim check
+stripped every `[...]` span before comparing, which deleted the
+citation bracket `[12]` itself and flagged every verbatim reference;
+it now strips only `[UNCERTAIN]` / `[AMBIGUOUS]` / `[NOTE: ...]`
+markers.)
+
+Negative test 3 (same commands, deliberately corrupted translation:
+units swapped in P004 — `0.32 V` → `0.32 mV` and `48 mV dec-1` →
+`48 V dec-1`; figure/table labels dropped in P007 — `图 2.` removed
+and `表 3` reduced to a bare `3` while the digit `2` still appears in
+`2 种商业催化剂`; reference P013 translated into Chinese instead of
+copied verbatim):
+
+```text
+verify: FAIL -- 4 blocking issues, 3 flags, 0 missing paragraphs
+P004 unit-attached-to-wrong-number 0.32 V -> 0.32 mV;
+     unit-attached-to-wrong-number 48 mV -> 48 V
+P007 figure-table-mismatch Figure 2; figure-table-mismatch Table 3;
+     sentence-count-drop (3 -> 2 sentences)
+P010 negation-unverified were not (pre-existing flag, confirmed
+     legitimate in the clean run)
+P013 reference-not-verbatim
+glossary check: 17 occurrences, 0 violations
+```
+
+The verifier catches exactly the injected errors, including all three
+new v1.3 checks: both swapped units, both dropped figure/table labels
+(the bare digits `2` and `3` still present in the paragraph do not fool
+the label check), and the translated reference entry. (The corrupt-test
+files live in the work dir, not in the submission.)
+
 ## Limits
 
 - `verify.py` checks **tokens**, not translation quality: a fluent
@@ -331,9 +471,16 @@ work dir, not in the submission.)
   single-occurrence terms manually) and lists singular/plural variants
   separately. Manual review of the candidate list is part of the
   workflow.
+- The number–unit pairing check only sees ASCII units from its list
+  (`V`, `mV`, `eV`, `°C`, `%`, …) attached directly to a number. A unit
+  legitimately rendered in target-language words is not a pair — the
+  pre-existing unit check already reports the missing ASCII unit, so
+  render units in their ASCII form unless the glossary locks a
+  translated unit.
 - `scripts/preflight.py` enforces the platform resource limits before a
   run: at most 50 text files, each at most 500 KB, 2 MB total, no
-  symlinks. Current submission: 39 files, ~195 KB.
+  symlinks. Current submission: 50 files, 286,476 bytes — exactly at
+  the 50-file limit; do not add files without removing others first.
 - The negation check is word-based; a negation expressed by a different
   construction is flagged for human confirmation, not auto-failed.
 - Two-column PDFs with interleaved reading order can defeat

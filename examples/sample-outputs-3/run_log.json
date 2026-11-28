@@ -1,0 +1,42 @@
+{
+  "case_id": "SAMPLE-3-local-test",
+  "started_at": "2026-11-28T17:10:31+00:00",
+  "steps": [
+    {
+      "step": "translate",
+      "at": "2026-11-28T17:12:31+00:00",
+      "model_calls": 3,
+      "note": "P001-P014 in 3 batches of at most 5, previous paragraph carried over as context"
+    },
+    {
+      "step": "verify",
+      "at": "2026-11-28T17:12:31+00:00",
+      "model_calls": 0,
+      "note": "verify.py run 1"
+    },
+    {
+      "step": "review",
+      "at": "2026-11-28T17:14:03+00:00",
+      "model_calls": 1,
+      "note": "Step 5b: all 14 paragraphs re-read against source; 1 finding (P010 negation flag, confirmed legitimate, no translation change)"
+    },
+    {
+      "step": "backtranslation",
+      "at": "2026-11-28T17:14:03+00:00",
+      "model_calls": 1,
+      "note": "Step 5c: P004 + P007 back-translated from Chinese alone; 0 mismatches"
+    },
+    {
+      "step": "verify",
+      "at": "2026-11-28T17:14:03+00:00",
+      "model_calls": 0,
+      "note": "verify.py run 2 after review (unchanged translation): PASS, 1 flag confirmed in review"
+    },
+    {
+      "step": "assemble",
+      "at": "2026-11-28T17:14:18+00:00",
+      "model_calls": 0,
+      "note": "Step 6: translation.md written; result.json assembled"
+    }
+  ]
+}

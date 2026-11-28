@@ -1,0 +1,232 @@
+{
+  "case_id": "SAMPLE-3-local-test",
+  "status": "completed",
+  "task": "literature-translation",
+  "source_lang": "en",
+  "target_lang": "zh",
+  "translation": [
+    {
+      "id": "P001",
+      "source_text": "SAMPLE INPUT 3 -- created by the skill author for local testing only. This is NOT an official case, NOT a real paper, and NOT a test answer. It exists only to exercise the v1.3 paths of verify.py: number-unit pairing, figure/table label proximity, and verbatim reference entries.",
+      "translation": "样本输入 3——由 Skill 作者创建，仅用于本地测试。这不是正式案例，不是真实论文，也不是测试答案。它仅用于演练 verify.py 的 v1.3 路径：数字–单位配对、图表标签邻近与参考文献原样保留。",
+      "uncertain": [],
+      "rationale": "No glossary terms; disclaimer translated as prose, numbers 3 and 1.3 kept as digits."
+    },
+    {
+      "id": "P002",
+      "source_text": "A Nickel Catalyst with Low Overpotential and Fast Kinetics",
+      "translation": "一种低过电位、快动力学的镍催化剂",
+      "uncertain": [],
+      "rationale": "Applied locked terms overpotential -> 过电位 and nickel catalyst -> 镍催化剂."
+    },
+    {
+      "id": "P003",
+      "source_text": "Abstract",
+      "translation": "摘要",
+      "uncertain": [],
+      "rationale": "Heading translated."
+    },
+    {
+      "id": "P004",
+      "source_text": "We report a nickel catalyst for the oxygen evolution reaction. The overpotential at 10 mA cm-2 is 0.32 V, and the Tafel slope is 48 mV dec-1. The catalyst retains 92% of its activity after 200 cycles, and it does not degrade when the temperature reaches 80 °C.",
+      "translation": "我们报告了一种用于氧析出反应的镍催化剂。在 10 mA cm-2 下过电位为 0.32 V，塔菲尔斜率为 48 mV dec-1。该催化剂在 200 次循环后仍保留 92% 的活性，且温度达到 80 °C 时不会降解。",
+      "uncertain": [],
+      "rationale": "Applied nickel catalyst -> 镍催化剂, oxygen evolution reaction -> 氧析出反应, overpotential -> 过电位, Tafel slope -> 塔菲尔斜率; negation 'does not degrade' kept as 不会降解; each number kept with its own unit (0.32 V, 48 mV dec-1)."
+    },
+    {
+      "id": "P005",
+      "source_text": "1. Introduction",
+      "translation": "1. 引言",
+      "uncertain": [],
+      "rationale": "Heading translated."
+    },
+    {
+      "id": "P006",
+      "source_text": "The oxygen evolution reaction is slow, and no catalyst is stable enough for long operation. Figure 2 compares our catalyst with 2 commercial catalysts, and Table 3 lists the kinetic parameters. As shown in Eq. (1), the overpotential depends on the Tafel slope (Liu et al., 2021).",
+      "translation": "氧析出反应缓慢，没有催化剂足够稳定以长期运行。图 2 将我们的催化剂与 2 种商业催化剂进行了比较，表 3 列出了动力学参数。如 Eq. (1) 所示，过电位取决于塔菲尔斜率 (Liu et al., 2021)。",
+      "uncertain": [],
+      "rationale": "Applied oxygen evolution reaction -> 氧析出反应, commercial catalyst -> 商业催化剂, overpotential -> 过电位, Tafel slope -> 塔菲尔斜率; Figure 2 and Table 3 kept with their labels (图 2, 表 3); Eq. (1) and (Liu et al., 2021) copied verbatim; negation 'no catalyst' kept as 没有催化剂."
+    },
+    {
+      "id": "P007",
+      "source_text": "Figure 2. Polarization curves for the nickel catalyst and the 2 commercial catalysts in Table 3. The nickel catalyst reaches 10 mA cm-2 at 0.32 V, while the commercial catalysts need 0.45 V and 0.51 V.",
+      "translation": "图 2. 镍催化剂与表 3 中 2 种商业催化剂的极化曲线。镍催化剂在 0.32 V 下达到 10 mA cm-2，而商业催化剂需要 0.45 V 和 0.51 V。",
+      "uncertain": [],
+      "rationale": "Caption: Figure 2 -> 图 2 and Table 3 -> 表 3 with labels kept; nickel catalyst -> 镍催化剂 (2 occurrences) and commercial catalyst -> 商业催化剂 (2 occurrences); each value kept with its own unit (0.32 V, 0.45 V, 0.51 V)."
+    },
+    {
+      "id": "P008",
+      "source_text": "Catalyst          Overpotential (V)    Tafel slope (mV dec-1) Ni/C              0.32                 48 Pt/C              0.45                 71 IrO2              0.51                 66",
+      "translation": "催化剂 过电位 (V) 塔菲尔斜率 (mV dec-1) Ni/C 0.32 48 Pt/C 0.45 71 IrO2 0.51 66",
+      "uncertain": [],
+      "rationale": "Table translated cell by cell, column order and every number kept; overpotential -> 过电位, Tafel slope -> 塔菲尔斜率 in the header."
+    },
+    {
+      "id": "P009",
+      "source_text": "2. Methods",
+      "translation": "2. 方法",
+      "uncertain": [],
+      "rationale": "Heading translated."
+    },
+    {
+      "id": "P010",
+      "source_text": "The catalyst was prepared at 180 °C for 6 hours. The loading was 0.4 mg cm-2 on nickel foam. Only the nickel catalyst was tested at 80 °C; the commercial catalysts were not tested above 25 °C.",
+      "translation": "该催化剂在 180 °C 下制备 6 小时。载量为泡沫镍上 0.4 mg cm-2。仅镍催化剂在 80 °C 下进行了测试；商业催化剂未在 25 °C 以上进行测试。",
+      "uncertain": [],
+      "rationale": "Applied nickel foam -> 泡沫镍, nickel catalyst -> 镍催化剂, commercial catalyst -> 商业催化剂; qualifier 'Only' kept as 仅 attached to the nickel catalyst; negation 'were not tested' kept as 未; each number kept with its unit (180 °C, 0.4 mg cm-2, 80 °C, 25 °C)."
+    },
+    {
+      "id": "P011",
+      "source_text": "E = E0 + 0.059 log(j/j0)    (1)",
+      "translation": "E = E0 + 0.059 log(j/j0)    (1)",
+      "uncertain": [],
+      "rationale": "Equation copied verbatim, symbols and equation number (1) unchanged."
+    },
+    {
+      "id": "P012",
+      "source_text": "References",
+      "translation": "参考文献",
+      "uncertain": [],
+      "rationale": "Heading translated."
+    },
+    {
+      "id": "P013",
+      "source_text": "[21] Liu et al., Journal of Catalysis, 2021.",
+      "translation": "[21] Liu et al., Journal of Catalysis, 2021.",
+      "uncertain": [],
+      "rationale": "Reference kept verbatim in source language."
+    },
+    {
+      "id": "P014",
+      "source_text": "[22] Zhang & Wang, Nature Energy, 2023.",
+      "translation": "[22] Zhang & Wang, Nature Energy, 2023.",
+      "uncertain": [],
+      "rationale": "Reference kept verbatim in source language."
+    }
+  ],
+  "glossary": [
+    {
+      "first_seen": "P004",
+      "notes": "",
+      "term": "oxygen evolution reaction",
+      "translation": "氧析出反应",
+      "variants": []
+    },
+    {
+      "first_seen": "P004",
+      "notes": "",
+      "term": "overpotential",
+      "translation": "过电位",
+      "variants": [
+        "超电势"
+      ]
+    },
+    {
+      "first_seen": "P004",
+      "notes": "",
+      "term": "Tafel slope",
+      "translation": "塔菲尔斜率",
+      "variants": []
+    },
+    {
+      "first_seen": "P004",
+      "notes": "",
+      "term": "nickel catalyst",
+      "translation": "镍催化剂",
+      "variants": []
+    },
+    {
+      "first_seen": "P006",
+      "notes": "Extractor proposed the plural 'commercial catalysts'; locked in singular form, matched with flexible separators.",
+      "term": "commercial catalyst",
+      "translation": "商业催化剂",
+      "variants": [
+        "市售催化剂"
+      ]
+    },
+    {
+      "first_seen": "P010",
+      "notes": "Single-occurrence load-bearing term, added manually (Step 3).",
+      "term": "nickel foam",
+      "translation": "泡沫镍",
+      "variants": []
+    }
+  ],
+  "evidence": {
+    "source_paragraphs": {
+      "total": 14,
+      "paragraph": 4,
+      "heading": 5,
+      "caption": 1,
+      "table": 1,
+      "equation": 1,
+      "reference": 2,
+      "flagged": 1
+    },
+    "verification": {
+      "blocking_issues": 0,
+      "non_blocking_flags": 1,
+      "missing_paragraphs": 0,
+      "sentence_count_drops": 0,
+      "numbers_added": 0,
+      "much_shorter_paragraphs": 0,
+      "untranslated_fragments": 0,
+      "variant_violations": 0,
+      "equation_reference_missing": 0,
+      "marker_unbalanced": 0,
+      "unit_wrong_attachments": 0,
+      "number_unit_pairs_missing": 0,
+      "figure_table_mismatches": 0,
+      "references_not_verbatim": 0,
+      "verdict": "PASS"
+    },
+    "source_files": [
+      "see /input/case.json"
+    ]
+  },
+  "uncertainty": [
+    {
+      "paragraph": "P008",
+      "note": "table block: translate cell by cell, keep the column order and every number; do not turn the table into prose"
+    }
+  ],
+  "metrics": {
+    "coverage_rate": 1.0,
+    "verification_verdict": "PASS",
+    "blocking_issues": 0,
+    "non_blocking_flags": 1,
+    "sentence_count_drops": 0,
+    "numbers_added": 0,
+    "untranslated_fragments": 0,
+    "variant_violations": 0,
+    "equation_reference_missing": 0,
+    "marker_unbalanced": 0,
+    "unit_wrong_attachments": 0,
+    "number_unit_pairs_missing": 0,
+    "figure_table_mismatches": 0,
+    "references_not_verbatim": 0,
+    "run_log_model_calls": 5,
+    "run_log_verify_runs": 2,
+    "run_log_steps_recorded": 6,
+    "run_log_elapsed_seconds": 227.0,
+    "paragraphs_per_model_call": 2.8,
+    "glossary_terms_locked": 6,
+    "glossary_consistency_rate": 1.0,
+    "review_findings_total": 1,
+    "review_findings_open": 0,
+    "backtranslation_checked": 2,
+    "backtranslation_token_mismatches": 0
+  },
+  "limitations": [],
+  "outputs": {
+    "translation_json": "translation.json",
+    "translation_markdown": "translation.md",
+    "glossary": "glossary.json",
+    "verification_report": "verification_report.json",
+    "glossary_check": "glossary_check.json",
+    "review_report": "review_report.json",
+    "backtranslation_report": "backtranslation_report.json",
+    "run_log": "run_log.json",
+    "human_confirmation_list": "human_confirmation_list.md"
+  }
+}

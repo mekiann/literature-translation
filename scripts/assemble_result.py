@@ -9,6 +9,8 @@ Usage:
         --verification work/verification_report.json \
         [--glossary-check work/glossary_check.json] \
         [--review work/review_report.json] \
+        [--backtranslation work/backtranslation_report.json] \
+        [--run-log work/run_log.json] \
         --out /app/output/result.json [--status completed|partial]
 
 The script never invents results: it copies counts and verdicts from the
@@ -43,6 +45,7 @@ def main():
     ap.add_argument("--glossary-check")
     ap.add_argument("--review")
     ap.add_argument("--backtranslation")
+    ap.add_argument("--run-log")
     ap.add_argument("--out", required=True)
     ap.add_argument("--status", default="completed",
                     choices=["completed", "partial", "failed"])
@@ -58,6 +61,7 @@ def main():
     gloss_check = load(args.glossary_check)
     review = load(args.review)
     backtrans = load(args.backtranslation)
+    runlog = load(args.run_log)
 
     limitations = []
     if not paras:
@@ -118,6 +122,33 @@ def main():
         metrics["variant_violations"] = verif.get("summary", {}).get("variant_violations")
         metrics["equation_reference_missing"] = verif.get("summary", {}).get("equation_reference_missing")
         metrics["marker_unbalanced"] = verif.get("summary", {}).get("marker_unbalanced")
+        metrics["unit_wrong_attachments"] = verif.get("summary", {}).get("unit_wrong_attachments")
+        metrics["number_unit_pairs_missing"] = verif.get("summary", {}).get("number_unit_pairs_missing")
+        metrics["figure_table_mismatches"] = verif.get("summary", {}).get("figure_table_mismatches")
+        metrics["references_not_verbatim"] = verif.get("summary", {}).get("references_not_verbatim")
+    if runlog:
+        # Efficiency evidence, computed from the run log (scripts/runlog.py):
+        # what the run actually cost in model calls, verify iterations and
+        # wall-clock time. Absent when no run log was kept -- the metrics
+        # are omitted, never invented.
+        from datetime import datetime
+        steps = runlog.get("steps", [])
+        calls = sum(s.get("model_calls", 0) for s in steps)
+        metrics["run_log_model_calls"] = calls
+        metrics["run_log_verify_runs"] = sum(
+            1 for s in steps if s.get("step") == "verify")
+        metrics["run_log_steps_recorded"] = len(steps)
+        try:
+            start = datetime.fromisoformat(
+                runlog.get("started_at", steps[0]["at"]))
+            end = datetime.fromisoformat(steps[-1]["at"])
+            metrics["run_log_elapsed_seconds"] = round(
+                (end - start).total_seconds(), 1)
+        except (ValueError, IndexError, KeyError):
+            metrics["run_log_elapsed_seconds"] = None
+        if paras and calls:
+            metrics["paragraphs_per_model_call"] = round(
+                len(paras.get("paragraphs", [])) / calls, 2)
     if gloss:
         metrics["glossary_terms_locked"] = len(gloss.get("terms", []))
     if gloss_check:
@@ -169,6 +200,7 @@ def main():
             "glossary_check": "glossary_check.json",
             "review_report": "review_report.json",
             "backtranslation_report": "backtranslation_report.json",
+            "run_log": "run_log.json",
             "human_confirmation_list": "human_confirmation_list.md",
         },
     }

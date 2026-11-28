@@ -1,0 +1,150 @@
+{
+  "paragraphs": [
+    {
+      "id": "P001",
+      "page": 1,
+      "type": "paragraph",
+      "status": "ok",
+      "issues": [],
+      "flags": []
+    },
+    {
+      "id": "P002",
+      "page": 1,
+      "type": "heading",
+      "status": "ok",
+      "issues": [],
+      "flags": []
+    },
+    {
+      "id": "P003",
+      "page": 1,
+      "type": "heading",
+      "status": "ok",
+      "issues": [],
+      "flags": []
+    },
+    {
+      "id": "P004",
+      "page": 1,
+      "type": "paragraph",
+      "status": "ok",
+      "issues": [],
+      "flags": []
+    },
+    {
+      "id": "P005",
+      "page": 1,
+      "type": "heading",
+      "status": "ok",
+      "issues": [],
+      "flags": []
+    },
+    {
+      "id": "P006",
+      "page": 1,
+      "type": "paragraph",
+      "status": "ok",
+      "issues": [],
+      "flags": []
+    },
+    {
+      "id": "P007",
+      "page": 1,
+      "type": "caption",
+      "status": "ok",
+      "issues": [],
+      "flags": []
+    },
+    {
+      "id": "P008",
+      "page": 1,
+      "type": "table",
+      "status": "ok",
+      "issues": [],
+      "flags": []
+    },
+    {
+      "id": "P009",
+      "page": 2,
+      "type": "heading",
+      "status": "ok",
+      "issues": [],
+      "flags": []
+    },
+    {
+      "id": "P010",
+      "page": 2,
+      "type": "paragraph",
+      "status": "ok",
+      "issues": [],
+      "flags": [
+        {
+          "kind": "negation-unverified",
+          "token": "were not",
+          "expected_one_of": [
+            "不是",
+            "不",
+            "并非"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "P011",
+      "page": 2,
+      "type": "equation",
+      "status": "ok",
+      "issues": [],
+      "flags": []
+    },
+    {
+      "id": "P012",
+      "page": 2,
+      "type": "heading",
+      "status": "ok",
+      "issues": [],
+      "flags": []
+    },
+    {
+      "id": "P013",
+      "page": 2,
+      "type": "reference",
+      "status": "ok",
+      "issues": [],
+      "flags": []
+    },
+    {
+      "id": "P014",
+      "page": 2,
+      "type": "reference",
+      "status": "ok",
+      "issues": [],
+      "flags": []
+    }
+  ],
+  "coverage": {
+    "source_paragraphs": 14,
+    "translated_paragraphs": 14,
+    "missing_ids": [],
+    "extra_ids": [],
+    "duplicated_ids": []
+  },
+  "summary": {
+    "blocking_issues": 0,
+    "non_blocking_flags": 1,
+    "missing_paragraphs": 0,
+    "sentence_count_drops": 0,
+    "numbers_added": 0,
+    "much_shorter_paragraphs": 0,
+    "untranslated_fragments": 0,
+    "variant_violations": 0,
+    "equation_reference_missing": 0,
+    "marker_unbalanced": 0,
+    "unit_wrong_attachments": 0,
+    "number_unit_pairs_missing": 0,
+    "figure_table_mismatches": 0,
+    "references_not_verbatim": 0,
+    "verdict": "PASS"
+  }
+}

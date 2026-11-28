@@ -31,9 +31,19 @@ that have no locked glossary entry.
 - Numbers stay digits: never render a source digit as a target-language
   word ("12" stays "12", not 十二). A number that appears in words in
   the source ("twelve") stays in words.
+- A number keeps the unit it came with: "0.32 V" stays "0.32 V", never
+  "0.32 mV"; "48 mV" stays "48 mV", never "48 V". When two values in one
+  paragraph use different units, check each number against its own unit
+  before finishing the paragraph -- a swapped unit keeps every digit
+  and every unit, so it reads as fluent and correct while reversing
+  the science. `verify.py` check 16 catches a swap mechanically.
 - Equations and formulas are copied verbatim, symbols and all; only the
   surrounding prose is translated. An equation number such as (3) is
   never dropped or renumbered.
+- Reference-list paragraphs (type `reference`): copy the source text
+  unchanged -- do not translate author names, journal titles or article
+  titles. Record "reference kept verbatim in source language" in the
+  rationale. `verify.py` check 18 flags a translated reference entry.
 - Keep `[UNCERTAIN: ...]`, `[AMBIGUOUS: ...]` and `[NOTE: ...]` markers
   exactly as written, brackets included; never close a marker you did
   not open, and never leave one unclosed.
